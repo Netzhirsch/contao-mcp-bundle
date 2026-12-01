@@ -432,7 +432,7 @@ Umschaltbar im Backend unter **MCP-Server → Konfiguration**:
 
 | Modus | Bedeutung |
 |---|---|
-| `trusted` *(Standard)* | nur die Hosts aus `cimd_trusted_hosts` (Standard: `claude.ai`, `claude.com`) und deren Subdomains; die Liste steht nur in `var/mcp/config.json` |
+| `trusted` *(Standard)* | nur die Hosts aus `cimd_trusted_hosts` (Standard: `claude.ai`, `claude.com`, `chatgpt.com`) und deren Subdomains; die Liste steht nur in `var/mcp/config.json` |
 | `open` | jede HTTPS-`client_id`, die offene Haltung der Spezifikation |
 | `off` | nicht angekündigt, Clients registrieren sich wie bisher (DCR) |
 
@@ -489,7 +489,7 @@ Felder:
 | `backend_url` | `""` | Public Base-URL des Contao-Backends (Pflicht bei OAuth) |
 | `oauth_registration_mode` | `restricted` | `restricted` (Registrierung nur im Pairing-Fenster) oder `open` |
 | `cimd_mode` | `trusted` | `trusted`, `open` oder `off` (siehe [CIMD](#verbinden-ohne-pairing-cimd)) |
-| `cimd_trusted_hosts` | `["claude.ai", "claude.com"]` | Hosts samt Subdomains für `trusted`; kein Formularfeld, nur in der Datei |
+| `cimd_trusted_hosts` | `["claude.ai", "claude.com", "chatgpt.com"]` | Hosts samt Subdomains für `trusted`; kein Formularfeld, nur in der Datei |
 | `lazy_mode` | `false` | Wenn `true`: `tools/list` zeigt nur die drei Meta-Tools plus `ping`, `contao_version`, `installed_bundles` |
 | `disabled_tools` | `[]` | abgeschaltete Tools, gepflegt im Tool-Panel |
 | `extension_tools_enabled` | `[]` | freigeschaltete Tools anderer Bundles, ebenfalls im Tool-Panel ([EXTENDING.md](EXTENDING.md)) |

@@ -6,6 +6,40 @@ Versionierung nach [SemVer 2.0](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [1.41.3] – 2026-12-01
+
+> ChatGPT verbindet sich wieder. Gemeldet von sailorama-segelreisen.at: nach dem
+> Neuanlegen des Plugins in ChatGPT nur noch `invalid_client` („Client
+> authentication failed“). Nach dem Update einmal „Datenbank aktualisieren“
+> (`contao:migrate`), damit eine unveränderte Host-Liste chatgpt.com bekommt.
+
+### Fixed
+- **ChatGPTs Client-Metadatendokument wurde immer abgelehnt.** ChatGPT meldet
+  sich über ein CIMD an, sobald der Server es anbietet, auch wenn im Plugin
+  die Registrierung (DCR) gewählt ist. Sein Dokument nennt `private_key_jwt`
+  als bevorzugte Methode und führt daneben `none` in
+  `token_endpoint_auth_methods_supported`. Das Bundle las nur die bevorzugte
+  Angabe und lehnte mit `unsupported_auth_method` ab, auf jeder Installation,
+  ob chatgpt.com vertrauenswürdig war oder nicht. Jetzt zählt die Liste: Steht
+  `none` darin, verbindet sich der Client als öffentlicher Client mit PKCE,
+  wie Claude. Ein Dokument, das nur `private_key_jwt` kann, wird weiter
+  abgelehnt.
+
+### Changed
+- **chatgpt.com steht in der Standardliste der vertrauenswürdigen CIMD-Hosts**,
+  neben claude.ai und claude.com. Eine gespeicherte Konfiguration behält ihre
+  Liste; eine Migration ergänzt chatgpt.com nur dort, wo noch genau die alte
+  Standardliste steht, und nur einmal. Wer chatgpt.com danach wieder
+  herausnimmt, bekommt es nicht zurück. Eine selbst gepflegte Liste bleibt
+  unberührt.
+- **`/_mcp_oauth/authorize` schreibt den Grund einer Ablehnung ins
+  Contao-Systemlog.** Ein unbekannter Client und eine nicht registrierte
+  Redirect-URI kamen beim Client beide nur als „Client authentication failed“
+  an, und im Log stand nichts. Jetzt steht dort zum Beispiel „redirect_uri …
+  is not registered for this client (registered: …)“ oder dass die Client-ID
+  hier nicht bekannt ist, etwa nach einem Domainwechsel. Die Antwort an den
+  Client bleibt allgemein.
+
 ## [1.41.2] – 2026-11-25
 
 > Befunde aus dem Aufbau von vfbluebeck.netzhirsch.de. Wer das

@@ -93,7 +93,12 @@ final class McpServerConfigStorage
             // Host suffixes trusted in 'trusted' mode. Matched on label
             // boundaries, so 'claude.ai' covers 'claude.ai' and any
             // subdomain of it, but never 'notclaude.ai'.
-            'cimd_trusted_hosts' => ['claude.ai', 'claude.com'],
+            // chatgpt.com since 1.41.3: ChatGPT identifies through its own
+            // metadata document as soon as a server offers CIMD, even with
+            // DCR chosen in the connector, so without it every new ChatGPT
+            // connection failed. Installations that still carry the old
+            // default get it through Migration\Version141\TrustChatGptForCimd.
+            'cimd_trusted_hosts' => ['claude.ai', 'claude.com', 'chatgpt.com'],
             // Lazy-Mode: when true, the server exposes only the 3 discovery
             // tools (contao_search_tools, contao_describe_tool, contao_call)
             // plus a tiny health-check set in `tools/list`. The other ~150

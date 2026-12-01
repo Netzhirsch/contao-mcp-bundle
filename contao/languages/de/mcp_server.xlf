@@ -69,7 +69,7 @@
       <trans-unit id="mcp_server.config_reg_mode_restricted"><source>Restricted (recommended) — registration only in the pairing window</source><target>Eingeschränkt (empfohlen) — Registrierung nur im Pairing-Fenster</target></trans-unit>
       <trans-unit id="mcp_server.config_reg_mode_open"><source>Open (anyone can register)</source><target>Offen (jeder kann sich registrieren)</target></trans-unit>
       <trans-unit id="mcp_server.config_cimd_mode_label"><source>Client ID Metadata Documents (CIMD)</source><target>Client-ID-Metadatendokumente (CIMD)</target></trans-unit>
-      <trans-unit id="mcp_server.config_cimd_mode_trusted"><source>Trusted hosts only (recommended) - no setup needed for Claude</source><target>Nur vertrauenswuerdige Hosts (empfohlen) - keine Einrichtung noetig fuer Claude</target></trans-unit>
+      <trans-unit id="mcp_server.config_cimd_mode_trusted"><source>Trusted hosts only (recommended) - no setup needed for Claude and ChatGPT</source><target>Nur vertrauenswuerdige Hosts (empfohlen) - keine Einrichtung noetig fuer Claude und ChatGPT</target></trans-unit>
       <trans-unit id="mcp_server.config_cimd_mode_open"><source>Open - accept any HTTPS client ID</source><target>Offen - jede HTTPS-Client-ID akzeptieren</target></trans-unit>
       <trans-unit id="mcp_server.config_cimd_mode_off"><source>Off - clients must register (DCR)</source><target>Aus - Clients muessen sich registrieren (DCR)</target></trans-unit>
       <trans-unit id="mcp_server.config_cimd_hosts_label"><source>Trusted hosts</source><target>Vertrauenswuerdige Hosts</target></trans-unit>

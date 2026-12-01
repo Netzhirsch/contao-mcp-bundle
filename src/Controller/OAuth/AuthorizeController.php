@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Netzhirsch\ContaoMcpBundle\Controller\OAuth;
 
 use Contao\BackendUser;
+use Contao\CoreBundle\Monolog\ContaoContext;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use Netzhirsch\ContaoMcpBundle\Backend\McpServerConfigStorage;
 use Netzhirsch\ContaoMcpBundle\OAuth\AuthorizationServerFactory;
@@ -12,7 +13,9 @@ use Netzhirsch\ContaoMcpBundle\OAuth\Cimd\CimdClientProvider;
 use Netzhirsch\ContaoMcpBundle\OAuth\Cimd\CimdException;
 use Netzhirsch\ContaoMcpBundle\OAuth\Entity\UserEntity;
 use Netzhirsch\ContaoMcpBundle\OAuth\OAuthClientAdministration;
+use Netzhirsch\ContaoMcpBundle\OAuth\Repository\ClientRepository;
 use Nyholm\Psr7\Factory\Psr17Factory;
+use Psr\Log\LoggerInterface;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -59,6 +62,8 @@ final class AuthorizeController
         private readonly OAuthClientAdministration $clientAdministration,
         private readonly CimdClientProvider $cimdClientProvider,
         private readonly McpServerConfigStorage $configStorage,
+        private readonly ClientRepository $clientRepository,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -128,6 +133,8 @@ final class AuthorizeController
         try {
             $authRequest = $server->validateAuthorizationRequest($psrRequest);
         } catch (OAuthServerException $e) {
+            $this->logRefusal($clientId, \is_string($rawRedirectUri) ? $rawRedirectUri : null, $e);
+
             return $this->renderOAuthError($e);
         }
 
@@ -211,6 +218,55 @@ final class AuthorizeController
             'cimd' => $this->cimdClientProvider->consentDetails($clientId),
             'csrf_token' => $this->csrf->getToken(self::CSRF_INTENT)->getValue(),
         ]));
+    }
+
+    /**
+     * Writes WHY an authorization request was refused to the Contao log.
+     *
+     * league answers an unknown client and a redirect URI that does not match
+     * with the same `invalid_client` — "Client authentication failed" — and
+     * the caller only ever sees that. The operator saw nothing at all: a
+     * refused CIMD document was logged, everything league refused after it was
+     * not (sailorama-segelreisen.at, 2026-12-01). The answer to the caller
+     * stays generic; the detail goes where only the operator reads it.
+     */
+    private function logRefusal(string $clientId, ?string $redirectUri, OAuthServerException $e): void
+    {
+        $reason = $e->getErrorType().': '.$e->getMessage();
+
+        if ($e->getErrorType() === 'invalid_client') {
+            $client = $clientId !== '' ? $this->clientRepository->getClientEntity($clientId) : null;
+            $registered = $client !== null ? (array) $client->getRedirectUri() : [];
+
+            $reason = match (true) {
+                $clientId === '' => 'no client_id was sent',
+                $client === null => 'this client_id is not registered here — a connection set up for another domain or installation, or a client that was removed. Connect the client again.',
+                $redirectUri !== null && !\in_array($redirectUri, $registered, true) => sprintf(
+                    'redirect_uri "%s" is not registered for this client (registered: %s)',
+                    self::forLog($redirectUri),
+                    $registered === [] ? 'none' : implode(', ', array_map(self::forLog(...), $registered)),
+                ),
+                $redirectUri === null => sprintf('no redirect_uri was sent and the client has %d registered, so none can be chosen', \count($registered)),
+                default => $reason,
+            };
+        } elseif ($e->getHint() !== null && $e->getHint() !== '') {
+            $reason .= ' ('.$e->getHint().')';
+        }
+
+        $this->logger->info(
+            sprintf('OAuth authorization refused for client "%s": %s', self::forLog($clientId), $reason),
+            ['contao' => new ContaoContext(__METHOD__, ContaoContext::GENERAL)],
+        );
+    }
+
+    /**
+     * Caller-supplied text on its way into the log: one line, bounded.
+     */
+    private static function forLog(string $value): string
+    {
+        $value = (string) preg_replace('/[\x00-\x1F\x7F]/', '', $value);
+
+        return mb_strlen($value) > 200 ? mb_substr($value, 0, 200).'…' : $value;
     }
 
     private function renderOAuthError(OAuthServerException $e): Response

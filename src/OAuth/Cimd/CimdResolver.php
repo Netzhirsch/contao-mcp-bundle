@@ -172,13 +172,19 @@ final class CimdResolver
         }
 
         // We implement the public-client profile: PKCE, `none` at the token
-        // endpoint. A document asking for `private_key_jwt` expects its
-        // signature to be verified, and quietly treating such a client as
-        // public would weaken exactly the protection it asked for. Refusing is
-        // the honest answer until we implement it.
-        $authMethod = $decoded['token_endpoint_auth_method'] ?? 'none';
-        if ($authMethod !== 'none') {
-            throw new CimdException('unsupported_auth_method', (string) (\is_scalar($authMethod) ? $authMethod : '?'));
+        // endpoint. A client that can ONLY do `private_key_jwt` expects its
+        // signature to be verified, and treating it as public would weaken
+        // exactly the protection it asked for — that one is refused.
+        //
+        // A client that can do both is a different case. ChatGPT's document
+        // names `private_key_jwt` as its preference in the singular field and
+        // lists `["none", "private_key_jwt"]` in the plural one; the client
+        // then picks from the intersection with what our metadata advertises,
+        // and that is `none`. Reading the singular field alone refused ChatGPT
+        // on every installation (sailorama-segelreisen.at, 2026-12-01).
+        $methods = self::authMethods($decoded);
+        if (!\in_array('none', $methods, true)) {
+            throw new CimdException('unsupported_auth_method', implode(',', $methods));
         }
 
         $grantTypes = $decoded['grant_types'] ?? ['authorization_code'];
@@ -191,6 +197,35 @@ final class CimdResolver
             'client_name' => $name,
             'redirect_uris' => array_values(array_unique($redirectUris)),
         ];
+    }
+
+    /**
+     * Every token endpoint authentication method the client says it can use.
+     *
+     * `token_endpoint_auth_methods_supported` is the full set where a document
+     * carries it; `token_endpoint_auth_method` is a single preference (or, in
+     * older documents, the only statement). Neither present means `none`, the
+     * RFC 7591 default for a client that registers no secret.
+     *
+     * @param array<mixed> $document
+     *
+     * @return list<string>
+     */
+    private static function authMethods(array $document): array
+    {
+        $supported = $document['token_endpoint_auth_methods_supported'] ?? null;
+
+        if (\is_array($supported)) {
+            $methods = array_values(array_filter($supported, '\is_string'));
+
+            if ($methods !== []) {
+                return $methods;
+            }
+        }
+
+        $single = $document['token_endpoint_auth_method'] ?? 'none';
+
+        return [\is_string($single) ? $single : '?'];
     }
 
     /**
