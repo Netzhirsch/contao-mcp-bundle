@@ -6,6 +6,18 @@ Versionierung nach [SemVer 2.0](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [1.41.4] – 2026-12-04
+
+### Changed
+- **Eine Lizenz für eine andere Domain erklärt sich jetzt auf der Status-Seite.**
+  Nach dem Go-live unter der endgültigen Adresse stand dort nur „inaktiv
+  (wrong_domain)“ und der Knopf „Abo abschließen“, und ein Kunde mit laufendem
+  Abo war kurz davor, ein zweites zu buchen (sonoxo.com). Jetzt nennt die Seite
+  beide Domains — für welche die Lizenz gilt und unter welcher die Installation
+  läuft — und sagt, was hilft: die Backend-URL korrigieren, wenn sie noch auf
+  die alte Domain zeigt, und sonst das laufende Abo von Netzhirsch umziehen
+  lassen statt ein neues abzuschließen.
+
 ## [1.41.3] – 2026-12-01
 
 > ChatGPT verbindet sich wieder. Gemeldet von sailorama-segelreisen.at: nach dem

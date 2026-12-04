@@ -12,6 +12,7 @@ use Contao\System;
 use Netzhirsch\ContaoMcpBundle\Backend\McpServerConfigStorage;
 use Netzhirsch\ContaoMcpBundle\License\LicenseGate;
 use Netzhirsch\ContaoMcpBundle\License\LicenseStore;
+use Netzhirsch\ContaoMcpBundle\License\LicenseToken;
 use Netzhirsch\ContaoMcpBundle\License\RenewalClient;
 use Netzhirsch\ContaoMcpBundle\License\UpdateNotice;
 use Netzhirsch\ContaoMcpBundle\OAuth\InitialAccessTokenManager;
@@ -77,11 +78,28 @@ class ModuleMcpStatus extends AbstractMcpModule
         // License state (trial → paid subscription), always shown so the
         // operator can see whether the tools are currently unlocked — see
         // License\LicenseGate.
-        $this->Template->license = $container->get(LicenseGate::class)->state();
+        $licenseState = $container->get(LicenseGate::class)->state();
+        $this->Template->license = $licenseState;
         $store = $container->get(LicenseStore::class);
         // Internal licenses renew indefinitely — showing "35 days left" (the
         // token lifetime) reads like an expiry date and confuses operators.
         $this->Template->licensePlan = $store->getPlan();
+
+        // A licence for another domain: a site that went live under its final
+        // address, or a backend URL still pointing at the old one. The page
+        // offered "Abo abschließen" and nothing else, and a customer with a
+        // running subscription was about to buy a second one (sonoxo.com).
+        // Name both domains and say what helps.
+        $this->Template->licenseDomains = null;
+        if (!$licenseState['active'] && 'wrong_domain' === $licenseState['reason']) {
+            $this->Template->licenseDomains = [
+                'licensed' => LicenseToken::peekDomain($store->getToken()),
+                'current' => LicenseToken::resolveDomain(
+                    (string) ($config['backend_url'] ?? ''),
+                    $container->get('request_stack')->getCurrentRequest()?->getHost(),
+                ),
+            ];
+        }
 
         // "A newer version is available", from the last license-server answer.
         // The Contao Manager shows updates too, but it is opened rarely, and a

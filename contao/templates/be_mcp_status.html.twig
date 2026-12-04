@@ -175,6 +175,15 @@
                     {% endif %}
                 </td>
             </tr>
+            {% if licenseDomains ?? null %}
+            <tr class="hover-row">
+                <td class="tl_file_list">{{ 'mcp_server.license_domain_label'|trans }}</td>
+                <td class="tl_file_list">
+                    <p class="tl_orange" style="margin:0 0 .4em;">{{ 'mcp_server.license_domain_mismatch'|trans([licenseDomains.licensed ?: '?', licenseDomains.current ?: '?']) }}</p>
+                    <p style="margin:0;">{{ 'mcp_server.license_domain_moved_help'|trans }}</p>
+                </td>
+            </tr>
+            {% endif %}
         </tbody>
     </table>
 </div>

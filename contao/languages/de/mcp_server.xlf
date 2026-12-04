@@ -30,6 +30,9 @@
       <trans-unit id="mcp_server.license_days_left"><source>%d days left</source><target>noch %d Tage</target></trans-unit>
       <trans-unit id="mcp_server.license_grace"><source>grace</source><target>Kulanz</target></trans-unit>
       <trans-unit id="mcp_server.license_inactive"><source>inactive</source><target>inaktiv</target></trans-unit>
+      <trans-unit id="mcp_server.license_domain_label"><source>Domain</source><target>Domain</target></trans-unit>
+      <trans-unit id="mcp_server.license_domain_mismatch"><source>The license is for %s; this installation runs as %s.</source><target>Die Lizenz gilt für %s, diese Installation läuft unter %s.</target></trans-unit>
+      <trans-unit id="mcp_server.license_domain_moved_help"><source>If the Backend URL under Configuration still names the old domain, correct it there. If the site has moved for good: your subscription keeps running, so do not take out a second one. Netzhirsch moves it to the new domain; a short message is enough.</source><target>Steht unter Konfiguration noch die alte Backend-URL, dort korrigieren. Ist die Website endgültig umgezogen: Dein Abo läuft weiter, bitte kein zweites abschließen. Netzhirsch zieht es auf die neue Domain um, eine kurze Nachricht genügt.</target></trans-unit>
       <trans-unit id="mcp_server.license_plan_internal"><source>internal</source><target>intern</target></trans-unit>
       <trans-unit id="mcp_server.license_unlimited"><source>unlimited (renews automatically)</source><target>unbefristet (verlängert sich automatisch)</target></trans-unit>
       <trans-unit id="mcp_server.license_internal_no_billing"><source>This is an internal license issued by Netzhirsch — there is no subscription to manage. It renews automatically.</source><target>Das ist eine von Netzhirsch ausgestellte interne Lizenz — es gibt kein Abo zu verwalten. Sie verlängert sich automatisch.</target></trans-unit>

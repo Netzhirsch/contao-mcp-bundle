@@ -26,6 +26,9 @@
       <trans-unit id="mcp_server.license_days_left"><source>%d days left</source></trans-unit>
       <trans-unit id="mcp_server.license_grace"><source>grace</source></trans-unit>
       <trans-unit id="mcp_server.license_inactive"><source>inactive</source></trans-unit>
+      <trans-unit id="mcp_server.license_domain_label"><source>Domain</source></trans-unit>
+      <trans-unit id="mcp_server.license_domain_mismatch"><source>The license is for %s; this installation runs as %s.</source></trans-unit>
+      <trans-unit id="mcp_server.license_domain_moved_help"><source>If the Backend URL under Configuration still names the old domain, correct it there. If the site has moved for good: your subscription keeps running, so do not take out a second one. Netzhirsch moves it to the new domain; a short message is enough.</source></trans-unit>
       <trans-unit id="mcp_server.license_plan_internal"><source>internal</source></trans-unit>
       <trans-unit id="mcp_server.license_unlimited"><source>unlimited (renews automatically)</source></trans-unit>
       <trans-unit id="mcp_server.license_internal_no_billing"><source>This is an internal license issued by Netzhirsch — there is no subscription to manage. It renews automatically.</source></trans-unit>
