@@ -24,7 +24,9 @@ use Psr\Log\LoggerInterface;
  *
  * Cadence: fires hourly, but the client throttles real server calls to at most
  * one per {@see RenewalClient} window — so an hourly cron stays gentle while
- * keeping the revocation latency short. For low-traffic sites configure a real
+ * keeping the revocation latency short. The window is six hours, and shorter
+ * than an hour while the stored token names another domain: a moved site picks
+ * up its moved licence with the next cron run. For low-traffic sites configure a real
  * system cron (`contao:cron`); busy sites also get Contao's web-triggered cron.
  */
 #[AsCronJob('hourly')]

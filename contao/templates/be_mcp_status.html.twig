@@ -31,6 +31,10 @@
         reachable — the buttons show regardless of the optional config override.
         Payment happens on Stripe-hosted pages; these links just start the flow.
     #}
+    {% if licenseDomains ?? null %}
+        {# Token for another domain: once Netzhirsch moved the subscription, this fetches the licence without waiting for the cron. #}
+        <a href="{{ actionLink ~ 'claim_license' }}" class="header_sync" title="{{ 'mcp_server.license_claim_help'|trans }}">{{ 'mcp_server.button_claim_license'|trans }}</a>
+    {% endif %}
     {% if licActive and licInternal %}
         {# Internal licence: renews by itself, no billing account. No buttons — the status row explains the state. #}
     {% elseif licActive and licType == 'full' %}

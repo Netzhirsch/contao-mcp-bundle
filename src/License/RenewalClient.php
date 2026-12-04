@@ -29,6 +29,17 @@ final class RenewalClient
     private const RENEW_THROTTLE_SECONDS = 6 * 3600;
 
     /**
+     * The window while the stored token names another domain than the one this
+     * installation runs under — a site that went live under its final address.
+     * Its token no longer counts, and the license it needs appears the moment
+     * Netzhirsch moves the subscription. Six hours meant a customer was told
+     * "within the hour" and waited half a day (sonoxo.com). Below an hour on
+     * purpose: Contao's hourly cron does not fire at exact 3600-second
+     * intervals, and 59 minutes 50 would otherwise skip a whole run.
+     */
+    private const MOVED_RENEW_THROTTLE_SECONDS = 45 * 60;
+
+    /**
      * Vendor's production license server, baked in so customers never have to
      * configure it. Overridable via the `license_server_url` config for
      * dev/testing (empty config = this default). NOT a security surface:
@@ -85,7 +96,7 @@ final class RenewalClient
     {
         if (!$force) {
             $since = time() - $this->store->getLastRenewAt();
-            if ($since < self::RENEW_THROTTLE_SECONDS) {
+            if ($since < $this->throttleSeconds()) {
                 return ['ok' => false, 'error' => 'throttled', 'message' => 'Renewed recently; skipping.'];
             }
         }
@@ -382,9 +393,34 @@ final class RenewalClient
      */
     private function domain(): string
     {
+        return $this->currentDomain() ?: LicenseToken::peekDomain($this->store->getToken());
+    }
+
+    /**
+     * The host this installation runs under — backend_url first, the request
+     * host otherwise; '' in CLI/cron without a backend_url.
+     */
+    private function currentDomain(): string
+    {
         return LicenseToken::resolveDomain(
             (string) ($this->config->load()['backend_url'] ?? ''),
             $this->requestStack->getCurrentRequest()?->getHost(),
-        ) ?: LicenseToken::peekDomain($this->store->getToken());
+        );
+    }
+
+    /**
+     * How long an unforced renewal waits after the last attempt. Shorter while
+     * the stored token is for another domain: the gate refuses it already
+     * (`wrong_domain`, an exact host comparison), so there is nothing to
+     * protect by waiting — only a moved licence to pick up.
+     */
+    private function throttleSeconds(): int
+    {
+        $current = $this->currentDomain();
+        $licensed = LicenseToken::peekDomain($this->store->getToken());
+
+        return '' !== $current && '' !== $licensed && $current !== $licensed
+            ? self::MOVED_RENEW_THROTTLE_SECONDS
+            : self::RENEW_THROTTLE_SECONDS;
     }
 }

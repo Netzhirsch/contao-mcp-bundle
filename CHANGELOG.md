@@ -6,6 +6,23 @@ Versionierung nach [SemVer 2.0](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [1.41.5] – 2026-12-04
+
+### Changed
+- **Nach einem Domainumzug kommt die Lizenz innerhalb einer Stunde, auf Knopfdruck
+  sofort.** Die Installation fragt den Lizenzserver höchstens alle sechs Stunden
+  an, auch nach einem gescheiterten Versuch. Wer nach dem Go-live unter der
+  neuen Domain schon einmal vergeblich angefragt hatte, wartete deshalb nach dem
+  Umzug des Abos bis zu sechs Stunden (sonoxo.com). Solange die gespeicherte
+  Lizenz für eine andere Domain gilt als die, unter der die Installation läuft,
+  fragt sie jetzt bei jedem stündlichen Cron-Lauf nach. Sonst bleibt es bei
+  sechs Stunden.
+- **Knopf „Lizenz jetzt abrufen“ auf der Status-Seite**, solange die Lizenz für
+  eine andere Domain gilt. Er holt die umgezogene Lizenz sofort, ohne auf den
+  Cron oder die Konsole (`contao:mcp:license renew`) zu warten. Gibt es für die
+  neue Domain noch keine Lizenz, sagt die Seite das in Worten, statt einen
+  Fehlercode zu zeigen.
+
 ## [1.41.4] – 2026-12-04
 
 ### Changed

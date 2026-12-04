@@ -182,6 +182,9 @@ class ModuleMcpStatus extends AbstractMcpModule
             case 'start_trial':
                 $this->handleStartTrial($container->get(RenewalClient::class));
                 break;
+            case 'claim_license':
+                $this->handleClaimLicense($container->get(RenewalClient::class), $configStorage);
+                break;
             case 'subscribe':
                 $this->handleBillingRedirect($container->get(RenewalClient::class), 'checkout');
                 break;
@@ -229,11 +232,23 @@ class ModuleMcpStatus extends AbstractMcpModule
             return true;
         }
 
+        return $this->reportDefinitiveRefusal($result);
+    }
+
+    /**
+     * Messages for the two answers that end a license action for good.
+     *
+     * @param array<string, mixed> $result a RenewalClient result
+     *
+     * @return bool true when a message was added — the caller must not continue
+     */
+    private function reportDefinitiveRefusal(array $result): bool
+    {
         // A revoked license must not silently lead into a new checkout.
         if ('revoked' === ($result['error'] ?? '')) {
             Message::addError($this->translate('license_revoked_notice', 'This license has been revoked. Please contact Netzhirsch.'));
 
-            return true; // handled — caller must not continue
+            return true;
         }
 
         // The license for this domain is already bound to a different
@@ -242,10 +257,40 @@ class ModuleMcpStatus extends AbstractMcpModule
         if ('instance_mismatch' === ($result['error'] ?? '')) {
             Message::addError($this->translate('license_instance_mismatch', 'A license for this domain is already bound to another installation. Restore var/mcp/license.json from that installation, or contact Netzhirsch to release it.'));
 
-            return true; // handled — caller must not continue
+            return true;
         }
 
         return false;
+    }
+
+    /**
+     * "Fetch license now", offered while the stored token names another domain.
+     *
+     * After Netzhirsch moved a subscription the cron picks the licence up by
+     * itself, but the operator is looking at this page and should not have to
+     * wait for the next cron run or know the console command. Every refusal
+     * is reported in words — "unknown license" in particular means the move
+     * has not happened yet, which is the one thing the operator can act on.
+     */
+    private function handleClaimLicense(RenewalClient $client, McpServerConfigStorage $configStorage): void
+    {
+        $result = $client->renew(true, RenewalClient::INTERACTIVE_TIMEOUT_SECONDS);
+
+        if ($result['ok'] ?? false) {
+            Message::addConfirmation($this->translate('license_claimed', 'License activated — the MCP tools are unlocked.'));
+        } elseif (!$this->reportDefinitiveRefusal($result)) {
+            if ('unknown_license' === ($result['error'] ?? '')) {
+                $domain = LicenseToken::resolveDomain(
+                    (string) ($configStorage->load()['backend_url'] ?? ''),
+                    System::getContainer()->get('request_stack')->getCurrentRequest()?->getHost(),
+                );
+                Message::addError(\sprintf($this->translate('license_claim_unknown', 'There is no license for %s yet. If your subscription still runs on the old domain, ask Netzhirsch to move it.'), $domain));
+            } else {
+                Message::addError(\sprintf($this->translate('license_action_failed', 'License action failed: %s'), (string) ($result['message'] ?? $result['error'] ?? '')));
+            }
+        }
+
+        $this->redirectSelf();
     }
 
     /**
