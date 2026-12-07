@@ -439,13 +439,6 @@ services:
         arguments:
             $projectDir: '%kernel.project_dir%'
 
-    # file_set_important_part: invalidates the cached pages using the image
-    # through Contao's own tag manager, as a backend save does.
-    Netzhirsch\ContaoMcpBundle\Tool\File\ImportantPartTool:
-        public: true
-        arguments:
-            $cacheTags: '@contao.cache.tag_manager'
-
     # Auto-tag every FieldProvider implementation so the registry picks them up.
     _instanceof:
         Netzhirsch\ContaoMcpBundle\Tool\Contract\FieldProvider:

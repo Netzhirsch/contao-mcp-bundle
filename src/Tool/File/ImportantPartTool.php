@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Netzhirsch\ContaoMcpBundle\Tool\File;
 
-use Contao\CoreBundle\Cache\CacheTagManager;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Monolog\ContaoContext;
 use Contao\Dbafs;
@@ -13,6 +12,7 @@ use Contao\StringUtil;
 use Contao\Versions;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use FOS\HttpCacheBundle\CacheManager;
 use Mcp\Capability\Attribute\McpTool;
 use Mcp\Capability\Attribute\Schema;
 use Netzhirsch\ContaoMcpBundle\Service\AuthorResolver;
@@ -76,7 +76,9 @@ final class ImportantPartTool
         private readonly AuthorResolver $authorResolver,
         private readonly Connection $connection,
         private readonly UsageScanner $usage,
-        private readonly CacheTagManager $cacheTags,
+        // FOSHttpCache directly, as page_cache_invalidate does: Contao's own
+        // contao.cache.tag_manager does not exist in Contao 5.3.
+        private readonly CacheManager $cacheManager,
         private readonly ContainerBagInterface $parameters,
     ) {
     }
@@ -430,7 +432,8 @@ final class ImportantPartTool
         $error = null;
 
         try {
-            $this->cacheTags->invalidateTags($list);
+            $this->cacheManager->invalidateTags($list);
+            $this->cacheManager->flush();
         } catch (\Throwable $e) {
             $this->logger->warning('Page-cache invalidation after an important-part change failed.', ['exception' => $e]);
             $error = $e->getMessage();

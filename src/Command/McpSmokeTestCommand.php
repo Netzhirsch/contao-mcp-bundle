@@ -6060,8 +6060,10 @@ final class McpSmokeTestCommand extends Command
             $expect('and leaves a version of the file record',
                 (int) $this->connection->fetchOne("SELECT COUNT(*) FROM tl_version WHERE fromTable = 'tl_files' AND pid = ?", [$fileId]),
                 fn ($n) => $n >= 1);
-            $expect('the answer says what happened to the page cache', $set,
-                fn ($r) => \is_int($r['page_cache']['invalidated_tags'] ?? null) && \in_array('contao.db.tl_files.'.$fileId, $r['page_cache']['tags'] ?? [], true));
+            $expect('the page cache is invalidated, and the answer says which tags', $set,
+                fn ($r) => \is_int($r['page_cache']['invalidated_tags'] ?? null)
+                    && \in_array('contao.db.tl_files.'.$fileId, $r['page_cache']['tags'] ?? [], true)
+                    && \array_key_exists('error', $r['page_cache'] ?? []) && $r['page_cache']['error'] === null);
 
             // Criterion 4: refused, and nothing changes.
             $expect('a box leaving the picture is refused and nothing changes',
