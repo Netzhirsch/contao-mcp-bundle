@@ -140,6 +140,11 @@ final class ToolPermissionMap
         'file_rename' => ['kind' => 'file', 'op' => 'rename'],
         'file_move' => ['kind' => 'file', 'op' => 'move'],
         'file_update_meta' => ['kind' => 'file', 'op' => 'edit'],
+        // Same right as the metadata: it is a field of the file's record.
+        'file_set_important_part' => ['kind' => 'file', 'op' => 'edit'],
+        // Reading the bytes, as file_get(include_content) does — only the way
+        // they travel differs.
+        'file_download_begin' => ['kind' => 'file', 'op' => 'read'],
         'folder_create' => ['kind' => 'file', 'op' => 'upload'],
         'folder_delete' => ['kind' => 'file', 'op' => 'delete_recursive'],
         // Publishing a folder changes what the web server serves. Contao has no
@@ -512,6 +517,22 @@ final class ToolPermissionMap
             foreach (['path', 'parent_path', 'new_parent_path'] as $key) {
                 if (\is_string($args[$key] ?? null)) {
                     $paths[] = $args[$key];
+                }
+            }
+
+            // Batch calls name their paths one level down: `paths: [..]`
+            // (file_download_begin) and `items: [{path}, ..]`
+            // (file_set_important_part). Missing them here would leave every
+            // batch entry outside the mount check.
+            foreach (\is_array($args['paths'] ?? null) ? $args['paths'] : [] as $entry) {
+                if (\is_string($entry)) {
+                    $paths[] = $entry;
+                }
+            }
+
+            foreach (\is_array($args['items'] ?? null) ? $args['items'] : [] as $item) {
+                if (\is_array($item) && \is_string($item['path'] ?? null)) {
+                    $paths[] = $item['path'];
                 }
             }
 

@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace Netzhirsch\ContaoMcpBundle\Routing;
 
 use Netzhirsch\ContaoMcpBundle\Controller\McpController;
+use Netzhirsch\ContaoMcpBundle\Controller\McpDownloadController;
 use Netzhirsch\ContaoMcpBundle\Controller\McpHealthzController;
 use Netzhirsch\ContaoMcpBundle\Controller\McpUploadController;
 
 /**
  * The URL path of the MCP endpoint — `path` in var/mcp/config.json, default
- * "mcp" — and the five routes that follow it:
+ * "mcp" — and the six routes that follow it:
  *
  *   POST|OPTIONS /<path>                                        JSON-RPC endpoint
  *   GET          /<path>/healthz                                liveness probe
  *   PUT          /<path>/upload/<id>                            raw bytes of an upload
+ *   GET          /<path>/download/<id>                          one file, once (file_download_begin)
  *   GET          /<path>/.well-known/oauth-authorization-server RFC 8414, MCP location
  *   GET          /.well-known/oauth-protected-resource/<path>   RFC 9728 §3.1
  *
@@ -30,6 +32,7 @@ final class EndpointPath
     public const ROUTE_AS_METADATA = 'netzhirsch_contao_mcp_oauth_metadata_mcp_path';
     public const ROUTE_PRM = 'netzhirsch_contao_mcp_oauth_prm_mcp_path';
     public const ROUTE_UPLOAD = 'netzhirsch_contao_mcp_upload';
+    public const ROUTE_DOWNLOAD = 'netzhirsch_contao_mcp_download';
 
     /**
      * Segments of lower-case letters, digits, "-" and "_", each starting with a
@@ -80,7 +83,7 @@ final class EndpointPath
      * The route a request path takes under the configured endpoint path, or
      * null when it is none of the five.
      *
-     * `attributes` carries what the path itself holds — only the upload id —
+     * `attributes` carries what the path itself holds — only the upload or download id —
      * for the listener to put on the request.
      *
      * @return array{name: string, controller: string, methods: list<string>, attributes?: array<string, string>}|null
@@ -97,6 +100,15 @@ final class EndpointPath
                 'controller' => McpUploadController::class,
                 'methods' => ['PUT'],
                 'attributes' => ['upload_id' => substr($pathInfo, \strlen($base.'/upload/'))],
+            ];
+        }
+
+        if (str_starts_with($pathInfo, $base.'/download/') && preg_match('#^[0-9a-f]{32}$#', substr($pathInfo, \strlen($base.'/download/'))) === 1) {
+            return [
+                'name' => self::ROUTE_DOWNLOAD,
+                'controller' => McpDownloadController::class,
+                'methods' => ['GET'],
+                'attributes' => ['download_id' => substr($pathInfo, \strlen($base.'/download/'))],
             ];
         }
 

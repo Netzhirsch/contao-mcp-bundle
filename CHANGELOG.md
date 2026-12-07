@@ -6,6 +6,41 @@ Versionierung nach [SemVer 2.0](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [1.42.0] – 2026-12-07
+
+> Zwei neue Werkzeuge, angefragt für die Spielerporträts von VfB Lübeck:
+> Bildausschnitt aufs Gesicht setzen und Dateien ohne Base64 herunterladen.
+
+### Added
+- **`file_set_important_part` setzt den „wichtigen Bereich“ eines Bildes.**
+  Das ist der Bereich, den Contao in jedem Zuschnitt behält, also das Gleiche
+  wie „Wichtigen Bereich festlegen“ in der Dateiverwaltung. Bisher zeigten
+  `file_get` und `files_list` ihn nur an.
+  - Werte relativ von 0 bis 1, wie Contao sie speichert. Wer Pixel schickt,
+    bekommt die Bildgröße und den Umrechnungsweg zurück statt nur eines
+    Bereichsfehlers. `{x: 0, y: 0, width: 0, height: 0}` entfernt den Bereich.
+  - Nur jpg, jpeg, png, webp, avif und gif; SVG wird abgelehnt.
+  - Mit `items` bis zu 100 Bilder in einem Aufruf, alles oder nichts.
+  - Eintrag in `tl_log` und eine Version pro Datei.
+  - Die zwischengespeicherten Seiten, auf denen ein Datensatz das Bild zeigt
+    (Bild-Element, Galerie, News …), werden ungültig. Die neuen Zuschnitte
+    entstehen beim nächsten Aufruf, ohne dass jemand den Bild-Cache leert:
+    Contao benennt jedes erzeugte Bild nach seinen Zuschnitt-Koordinaten.
+- **`file_download_begin`, das Gegenstück zu `file_upload_begin`.** Pro Datei
+  eine GET-URL unter `/mcp/download/<id>` mit Bearer-Token, eine fertige
+  curl-Zeile, Größe und sha256. Die Bytes laufen nicht mehr als Base64 durchs
+  Modell. Mit `paths` bis zu 100 Dateien auf einmal.
+  - Eine URL gilt für einen Abruf innerhalb von 5 Minuten. Hat sich die Datei
+    seit dem Aufruf geändert, antwortet sie mit 409.
+  - Rechte wie `file_get`, geschützte Ordner eingeschlossen, soweit der
+    Benutzer sie im Backend öffnen darf.
+  - Ausgeliefert wird immer als Download (`application/octet-stream`), auch
+    SVG und HTML.
+  - Hinter Basic-Auth gilt dieselbe Ausnahme wie für den Endpunkt.
+- Die Rechteprüfung für Datei-Werkzeuge liest jetzt auch Pfade aus Listen
+  (`paths`, `items[].path`), damit jeder Eintrag eines Stapelaufrufs gegen die
+  Dateimounts geht.
+
 ## [1.41.5] – 2026-12-04
 
 ### Changed

@@ -17,7 +17,7 @@ no REST endpoints of your own, no middleware and no extra port.
 Instead of building a bespoke API endpoint for every AI task, the AI session gets
 structured access to the whole DCA stack: editors can create content by
 describing it, pipelines can populate pages from third-party systems, developers
-can script structural migrations — all through the same **196 tools**, and all
+can script structural migrations — all through the same **198 tools**, and all
 constrained by exactly the same backend permissions that apply when a person
 clicks through the backend.
 
@@ -29,7 +29,7 @@ the search index, maintenance and system settings.
 
 ## What you get
 
-- **196 tools** across Contao core entities plus popular extensions.
+- **198 tools** across Contao core entities plus popular extensions.
 - **Lazy-mode discovery** (switched on with `lazy_mode`, off by default):
   `tools/list` shows only the three meta tools `contao_search_tools`,
   `contao_describe_tool` and `contao_call` plus `ping`, `contao_version` and
@@ -697,6 +697,31 @@ root. A session belongs to the backend user who opened it; expired leftovers
 are removed by the next `begin`, no cron needed. When `finish` refuses to store
 the file — it exists already, the content does not match — **the session is
 kept**, so nothing has to be sent again.
+
+## Downloading files
+
+`file_get(include_content=true)` returns small files as base64, so every byte
+passes through the model. A client with a shell is better off fetching files
+itself: `file_download_begin(path)` or `file_download_begin(paths: [...])` (up
+to 100) checks the rights as `file_get` does and answers per file with a URL,
+the header, a ready `curl` line, size and sha256:
+
+```bash
+curl -fsS -H "Authorization: Bearer <token>" -o "picture.jpg" \
+  https://example.com/mcp/download/<id>
+```
+
+- A URL is good for **one** GET within **5 minutes**, then `404`. Get a new
+  one with `file_download_begin`.
+- If the file changed after `begin`, the URL answers `409`, because the sha256
+  would no longer match.
+- The body is always `application/octet-stream` with `attachment`, SVG and
+  HTML included, so nothing runs in the browser on the site's origin. The
+  `Repr-Digest` header carries the sha256 once more.
+- Behind **basic auth** the endpoint's exemption (`/mcp/…`, see above) covers
+  it. Protected folders work as far as the user may open them in the backend.
+- Tickets live in `var/mcp/downloads/` (`0700`/`0600`), with only the hash of
+  the token. Expired ones are removed by the next `begin`.
 
 ## OpenGraph & X cards
 

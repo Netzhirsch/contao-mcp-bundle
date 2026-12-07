@@ -18,7 +18,7 @@ Statt jeder KI-Aufgabe einen eigenen API-Endpunkt nachzuziehen, bekommt die
 KI-Session strukturierten Zugriff auf den gesamten DCA-Stack: Redakteure können
 per natürlichsprachlichem Auftrag Inhalte anlegen, Pipelines können Seiten
 vollautomatisch aus Drittsystemen befüllen, Entwickler können Strukturmigrationen
-skripten — alles über dieselben 196 Tools, abgesichert mit denselben
+skripten — alles über dieselben 198 Tools, abgesichert mit denselben
 Backend-Benutzerrechten wie beim manuellen Bearbeiten.
 
 **Unterstützte Entitäten:** Seiten, Artikel, Inhaltselemente, News, Kalender,
@@ -29,7 +29,7 @@ OpenGraph-/X-Card-Daten, Suchindex, Wartung + System-Einstellungen.
 
 ## Was drin ist
 
-- **196 Tools** über Contao-Kernentitäten + populäre Extensions.
+- **198 Tools** über Contao-Kernentitäten + populäre Extensions.
 - **Lazy-Mode-Discovery** (zuschaltbar über `lazy_mode`, Standard: aus):
   `tools/list` zeigt nur die drei Meta-Tools `contao_search_tools`,
   `contao_describe_tool` und `contao_call` sowie `ping`, `contao_version` und
@@ -755,6 +755,32 @@ des Web-Roots. Eine Sitzung gehört dem Backend-Benutzer, der sie geöffnet hat;
 abgelaufene Reste entfernt der nächste `begin`. Ein eigener Cron ist nicht
 nötig. Lehnt `finish` das Ablegen ab — Datei existiert, Inhalt passt nicht —,
 **bleibt die Sitzung bestehen**, damit nichts neu übertragen werden muss.
+
+## Dateien herunterladen
+
+`file_get(include_content=true)` gibt kleine Dateien als Base64 zurück; jedes
+Byte läuft dann durchs Modell. Ein Client mit Shell holt Dateien besser selbst:
+`file_download_begin(path)` oder `file_download_begin(paths: [...])` (bis 100)
+prüft die Rechte wie `file_get` und antwortet pro Datei mit URL, Header, einer
+fertigen `curl`-Zeile, Größe und sha256:
+
+```bash
+curl -fsS -H "Authorization: Bearer <token>" -o "bild.jpg" \
+  https://example.com/mcp/download/<id>
+```
+
+- Eine URL gilt für **einen** Abruf innerhalb von **5 Minuten**, danach `404`.
+  Neu holen mit `file_download_begin`.
+- Hat sich die Datei seit `begin` geändert, antwortet die URL mit `409`, weil
+  der sha256 nicht mehr passen würde.
+- Ausgeliefert wird immer als `application/octet-stream` mit `attachment`, auch
+  SVG und HTML, damit nichts im Browser der Website ausgeführt wird. Der Header
+  `Repr-Digest` trägt den sha256 noch einmal.
+- Hinter **Basic-Auth** gilt dieselbe Ausnahme wie für den Endpunkt (`/mcp/…`,
+  siehe oben). Geschützte Ordner gehen, soweit der Benutzer sie im Backend
+  öffnen darf.
+- Die Scheine liegen unter `var/mcp/downloads/` (`0700`/`0600`), nur als
+  Hash des Tokens. Abgelaufene räumt der nächste `begin` weg.
 
 ## OpenGraph & X-Cards
 

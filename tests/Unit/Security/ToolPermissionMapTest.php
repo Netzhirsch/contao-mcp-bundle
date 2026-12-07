@@ -156,6 +156,26 @@ final class ToolPermissionMapTest extends TestCase
     }
 
     /**
+     * Batch calls name their files one level down. Without collecting them,
+     * a restricted user could set the important part of — or download — any
+     * file on the installation by putting it into a list.
+     */
+    public function testBatchCallsCarryEveryPathTheyName(): void
+    {
+        $set = $this->map->requirement('file_set_important_part', ['items' => [
+            ['path' => 'kundeA/a.jpg', 'important_part' => ['x' => 0, 'y' => 0, 'width' => 1, 'height' => 1]],
+            ['path' => 'kundeB/b.jpg', 'important_part' => null],
+            'not an item',
+        ]]);
+        $download = $this->map->requirement('file_download_begin', ['paths' => ['kundeA/a.jpg', 'kundeC/c.pdf', 7]]);
+
+        self::assertSame('edit', $set['op']);
+        self::assertSame(['kundeA/a.jpg', 'kundeB/b.jpg'], $set['paths']);
+        self::assertSame('read', $download['op']);
+        self::assertSame(['kundeA/a.jpg', 'kundeC/c.pdf'], $download['paths']);
+    }
+
+    /**
      * Publishing a folder changes what the web server hands out and has no fop
      * right of its own. It was admin-only by falling off the map; now it is
      * admin-only on purpose.

@@ -17,6 +17,8 @@ services:
             - '../src/Tool/File/UploadValidator.php'
             # Same reason: the File Tool builds it with the project dir.
             - '../src/Tool/File/UploadSessions.php'
+            # Same for the download tickets.
+            - '../src/Tool/File/DownloadTickets.php'
             # Value object carrying the record a usage lookup is about — has
             # scalar constructor arguments, so it must not be autowired.
             - '../src/Service/Usage/UsageTarget.php'
@@ -37,6 +39,8 @@ services:
             - '../src/Tool/File/UploadValidator.php'
             # Same reason: the File Tool builds it with the project dir.
             - '../src/Tool/File/UploadSessions.php'
+            # Same for the download tickets.
+            - '../src/Tool/File/DownloadTickets.php'
             # Refusal is an exception carrying an error code, not a service.
             - '../src/Tool/Extension/OpenGraph/Refusal.php'
 
@@ -344,6 +348,16 @@ services:
             $projectDir: '%kernel.project_dir%'
         tags: ['controller.service_arguments']
 
+    # GET /<path>/download/<id>: one file, once, for a ticket opened with
+    # file_download_begin. Needs the upload path to make sure the file it
+    # serves is still inside it.
+    Netzhirsch\ContaoMcpBundle\Controller\McpDownloadController:
+        public: true
+        arguments:
+            $projectDir: '%kernel.project_dir%'
+            $uploadPath: '%contao.upload_path%'
+        tags: ['controller.service_arguments']
+
     Netzhirsch\ContaoMcpBundle\EventListener\OAuthRateLimitListener:
         arguments:
             $oauthRegisterLimiter: '@netzhirsch_contao_mcp.rate_limiter.oauth_register'
@@ -418,6 +432,19 @@ services:
         public: true
         arguments:
             $projectDir: '%kernel.project_dir%'
+
+    # file_download_begin: issues tickets in var/mcp/downloads.
+    Netzhirsch\ContaoMcpBundle\Tool\File\DownloadTool:
+        public: true
+        arguments:
+            $projectDir: '%kernel.project_dir%'
+
+    # file_set_important_part: invalidates the cached pages using the image
+    # through Contao's own tag manager, as a backend save does.
+    Netzhirsch\ContaoMcpBundle\Tool\File\ImportantPartTool:
+        public: true
+        arguments:
+            $cacheTags: '@contao.cache.tag_manager'
 
     # Auto-tag every FieldProvider implementation so the registry picks them up.
     _instanceof:

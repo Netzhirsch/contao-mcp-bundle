@@ -74,6 +74,24 @@ final class EndpointPathTest extends TestCase
         self::assertSame(['PUT'], $route['methods'] ?? null);
     }
 
+    /**
+     * The download route sits under the same path as the upload, so the
+     * basic-auth exemption a staging site already has for `/mcp/…` covers it.
+     */
+    public function testTheDownloadRouteCarriesItsIdAndTakesOnlyGet(): void
+    {
+        $id = str_repeat('0f', 16);
+        $route = EndpointPath::route('/ki/mcp/download/'.$id, 'ki/mcp');
+
+        self::assertSame(EndpointPath::ROUTE_DOWNLOAD, $route['name'] ?? null);
+        self::assertSame(['download_id' => $id], $route['attributes'] ?? null);
+        self::assertSame(['GET'], $route['methods'] ?? null);
+
+        foreach (['/ki/mcp/download/', '/ki/mcp/download/'.substr($id, 1), '/ki/mcp/download/'.strtoupper($id), '/ki/mcp/download/'.$id.'/', '/mcp/download/'.$id] as $pathInfo) {
+            self::assertNull(EndpointPath::route($pathInfo, 'ki/mcp'), $pathInfo);
+        }
+    }
+
     public function testNothingElseIsClaimed(): void
     {
         $id = str_repeat('a', 32);

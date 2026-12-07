@@ -51,6 +51,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Response;
 use Mcp\Schema\JsonRpc\Response as JsonRpcResponse;
 use Mcp\Schema\Request\CallToolRequest;
 use Mcp\Schema\Request\ListToolsRequest;
@@ -140,6 +141,9 @@ final class McpSmokeTestCommand extends Command
         private readonly RegisterController $registerController,
         private readonly McpServerConfigStorage $configStorage,
         private readonly \Netzhirsch\ContaoMcpBundle\Controller\McpUploadController $uploadController,
+        private readonly \Netzhirsch\ContaoMcpBundle\Controller\McpDownloadController $downloadController,
+        private readonly \Netzhirsch\ContaoMcpBundle\Tool\File\DownloadTool $downloadTool,
+        private readonly \Netzhirsch\ContaoMcpBundle\Tool\File\ImportantPartTool $importantPartTool,
         private readonly ToolCallHandler $toolCallHandler,
         private readonly string $projectDir,
     ) {
@@ -2585,6 +2589,21 @@ final class McpSmokeTestCommand extends Command
                     $expect('but deleting a folder there is refused without f4',
                         $this->permissionEnforcer->check('folder_delete', ['path' => $mountDir.'/inner']),
                         fn ($r) => \is_array($r) && ($r['error'] ?? null) === 'permission_denied');
+
+                    // Batch tools name their files one level down. A foreign
+                    // file hidden in a list must be refused like a named one.
+                    $expect('file_download_begin refuses a foreign file inside `paths`',
+                        $this->permissionEnforcer->check('file_download_begin', ['paths' => [$mountDir.'/a.jpg', $foreignDir.'/b.jpg']]),
+                        fn ($r) => \is_array($r) && ($r['error'] ?? null) === 'permission_denied');
+                    $expect('and allows a list inside the own mount',
+                        $this->permissionEnforcer->check('file_download_begin', ['paths' => [$mountDir.'/a.jpg', $mountDir.'/inner/b.jpg']]),
+                        fn ($r) => $r === null);
+                    $expect('file_set_important_part refuses a foreign file inside `items`',
+                        $this->permissionEnforcer->check('file_set_important_part', ['items' => [
+                            ['path' => $mountDir.'/a.jpg', 'important_part' => ['x' => 0, 'y' => 0, 'width' => 1, 'height' => 1]],
+                            ['path' => $foreignDir.'/b.jpg', 'important_part' => ['x' => 0, 'y' => 0, 'width' => 1, 'height' => 1]],
+                        ]]),
+                        fn ($r) => \is_array($r) && ($r['error'] ?? null) === 'permission_denied');
                 } else {
                     $output->writeln('  <fg=yellow>⊝ mount folder has no DBAFS entry — skipping the file-mount checks</>');
                 }
@@ -3285,6 +3304,7 @@ final class McpSmokeTestCommand extends Command
         $this->connection->delete('tl_page', ['id' => $usagePageId]);
 
         $this->checkUploads($expect, $output, $stamp);
+        $this->checkImportantPartAndDownload($expect, $output, $stamp);
 
         // ═══════════════════════ Public folders ════════════════════
         // Everything served straight from the web root — webfonts, own JS,
@@ -5974,6 +5994,164 @@ final class McpSmokeTestCommand extends Command
                 $this->fileTool->uploadAbort($openId);
             }
         } finally {
+            $this->fileTool->folderDelete($dir, true, true);
+        }
+    }
+
+    /**
+     * file_set_important_part and file_download_begin, against the real
+     * Contao — the acceptance criteria of the VfB Lübeck briefing (portraits
+     * cropped around the face, downloaded without base64).
+     *
+     * @param callable(string, mixed, callable): void $expect
+     */
+    private function checkImportantPartAndDownload(callable $expect, OutputInterface $output, string $stamp): void
+    {
+        $output->writeln("\n<comment>Wichtiger Bildteil und Direkt-Download</comment>");
+
+        $dir = $stamp.'_imgpart';
+        $this->fileTool->folderCreate('', $dir);
+        $abs = $this->projectDir.'/files/'.$dir;
+
+        // A real picture, so Contao can crop it; 1×1 where GD is missing.
+        $png = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', true);
+        $gd = \function_exists('imagecreatetruecolor') && \function_exists('imagepng');
+        if ($gd) {
+            $canvas = imagecreatetruecolor(200, 100);
+            ob_start();
+            imagepng($canvas);
+            $png = (string) ob_get_clean();
+        }
+
+        $derivatives = [];
+
+        try {
+            $uploaded = $this->fileTool->upload($dir, 'portrait.png', base64_encode($png));
+            if (($uploaded['uploaded'] ?? false) !== true) {
+                $output->writeln('  <comment>~ übersprungen — .png ist hier kein erlaubter Upload-Typ</comment>');
+
+                return;
+            }
+            $path = $dir.'/portrait.png';
+            $box = ['x' => 0.3, 'y' => 0.08, 'width' => 0.4, 'height' => 0.32];
+            $sameBox = static fn ($part): bool => \is_array($part)
+                && abs((float) ($part['x'] ?? -1) - 0.3) < 1e-9 && abs((float) ($part['y'] ?? -1) - 0.08) < 1e-9
+                && abs((float) ($part['width'] ?? -1) - 0.4) < 1e-9 && abs((float) ($part['height'] ?? -1) - 0.32) < 1e-9;
+
+            // Criterion 2 needs the crop from before the change.
+            $factory = $gd ? \Contao\System::getContainer()->get('contao.image.factory') : null;
+            if ($factory !== null) {
+                $derivatives[] = $factory->create($abs.'/portrait.png', [50, 50, 'crop'])->getPath();
+            }
+
+            // Criterion 1: the values arrive as given and file_get shows them.
+            $set = $this->importantPartTool->set($path, $box);
+            $expect('file_set_important_part stores the relative box, file_get shows it',
+                [$set, $this->fileTool->get($path)],
+                fn (array $r) => ($r[0]['updated'] ?? false) === true && $sameBox($r[1]['important_part'] ?? null));
+            if ($gd) {
+                $expect('and gives the box in pixels to check against the picture', $set,
+                    fn ($r) => ($r['pixels'] ?? null) === ['x' => 60, 'y' => 8, 'width' => 80, 'height' => 32, 'image_width' => 200, 'image_height' => 100]);
+            }
+            $fileId = (int) $this->connection->fetchOne('SELECT id FROM tl_files WHERE path = ?', ['files/'.$path]);
+            $expect('it is logged to tl_log',
+                (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_log WHERE text LIKE ?', ['%important part of files/'.$path.'%']),
+                fn ($n) => $n >= 1);
+            $expect('and leaves a version of the file record',
+                (int) $this->connection->fetchOne("SELECT COUNT(*) FROM tl_version WHERE fromTable = 'tl_files' AND pid = ?", [$fileId]),
+                fn ($n) => $n >= 1);
+            $expect('the answer says what happened to the page cache', $set,
+                fn ($r) => \is_int($r['page_cache']['invalidated_tags'] ?? null) && \in_array('contao.db.tl_files.'.$fileId, $r['page_cache']['tags'] ?? [], true));
+
+            // Criterion 4: refused, and nothing changes.
+            $expect('a box leaving the picture is refused and nothing changes',
+                [$this->importantPartTool->set($path, ['x' => 0.8, 'y' => 0, 'width' => 0.5, 'height' => 0.5]), $this->fileTool->get($path)],
+                fn (array $r) => ($r[0]['error'] ?? '') === 'invalid_important_part' && $sameBox($r[1]['important_part'] ?? null));
+            if ($gd) {
+                $expect('pixels are refused with the size to divide by',
+                    $this->importantPartTool->set($path, ['x' => 60, 'y' => 8, 'width' => 80, 'height' => 32]),
+                    fn ($r) => str_contains((string) ($r['message'] ?? ''), '200 × 100 px'));
+            }
+            $expect('a call without important_part does not reset it',
+                $this->importantPartTool->set($path),
+                fn ($r) => ($r['error'] ?? '') === 'important_part_required');
+
+            file_put_contents($abs.'/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
+            $expect('an SVG is refused',
+                $this->importantPartTool->set($dir.'/logo.svg', $box),
+                fn ($r) => ($r['error'] ?? '') === 'not_croppable');
+
+            // All or nothing.
+            $expect('a batch with one bad entry changes nothing',
+                [$this->importantPartTool->set(items: [
+                    ['path' => $path, 'important_part' => ['x' => 0, 'y' => 0, 'width' => 0.5, 'height' => 1]],
+                    ['path' => $dir.'/logo.svg', 'important_part' => $box],
+                ]), $this->fileTool->get($path)],
+                fn (array $r) => ($r[0]['error'] ?? '') === 'not_croppable' && $sameBox($r[1]['important_part'] ?? null));
+
+            // Criterion 2: a crop made afterwards follows the box, with no
+            // image cache purged — the derivative's name follows the crop
+            // coordinates. The box sits at the left edge on purpose: the one
+            // above is centred horizontally, and a 50×50 crop of a 200×100
+            // picture around it is the very same crop as one without any box.
+            $expect('a batch sets the box',
+                $this->importantPartTool->set(items: [['path' => $path, 'important_part' => ['x' => 0, 'y' => 0, 'width' => 0.25, 'height' => 1]]]),
+                fn ($r) => ($r['updated'] ?? 0) === 1);
+            if ($factory !== null) {
+                $after = $factory->create($abs.'/portrait.png', [50, 50, 'crop'])->getPath();
+                $derivatives[] = $after;
+                $expect('a crop made afterwards is a new derivative, without purging the image cache',
+                    [$derivatives[0], $after], fn (array $r) => $r[0] !== $r[1]);
+            }
+
+            $expect('all zero removes it again',
+                [$this->importantPartTool->set($path, ['x' => 0, 'y' => 0, 'width' => 0, 'height' => 0]), $this->fileTool->get($path)],
+                fn (array $r) => ($r[0]['updated'] ?? false) === true && (float) ($r[1]['important_part']['width'] ?? 1) === 0.0);
+            if ($factory !== null) {
+                $expect('and the crop is the one from before again',
+                    $factory->create($abs.'/portrait.png', [50, 50, 'crop'])->getPath(),
+                    fn ($p) => $p === $derivatives[0]);
+            }
+
+            // Criterion 3: the download.
+            $begin = $this->downloadTool->begin($path);
+            $expect('file_download_begin answers with a download path, token, curl and sha256', $begin,
+                fn ($r) => ($r['sha256'] ?? '') === hash('sha256', $png)
+                    && ($r['size'] ?? 0) === \strlen($png)
+                    && str_contains((string) ($r['url_path'] ?? ''), '/download/')
+                    && str_contains((string) ($r['curl'] ?? ''), 'Authorization: Bearer '));
+
+            $fetch = function (array $answer): Response {
+                $id = basename((string) ($answer['url_path'] ?? ''));
+                $request = Request::create((string) ($answer['url_path'] ?? '/'));
+                $request->attributes->set('download_id', $id);
+                $request->headers->set('Authorization', (string) ($answer['headers']['Authorization'] ?? ''));
+
+                return ($this->downloadController)($request);
+            };
+            $bodyOf = static function (Response $response): string {
+                ob_start();
+                $response->sendContent();
+
+                return (string) ob_get_clean();
+            };
+
+            $first = $fetch($begin);
+            $expect('the url hands out exactly those bytes', [$first->getStatusCode(), hash('sha256', $bodyOf($first))],
+                fn (array $r) => $r === [200, hash('sha256', $png)]);
+            $expect('and only once', $fetch($begin)->getStatusCode(), fn ($s) => $s === 404);
+
+            $expect('a folder is refused', $this->downloadTool->begin($dir), fn ($r) => ($r['error'] ?? '') === 'is_folder');
+            $batch = $this->downloadTool->begin(paths: [$path, $dir.'/logo.svg']);
+            $expect('a batch answers per file', $batch, fn ($r) => ($r['count'] ?? 0) === 2);
+            foreach (\is_array($batch['downloads'] ?? null) ? $batch['downloads'] : [] as $unused) {
+                $fetch($unused); // use them up instead of leaving tickets behind
+            }
+        } finally {
+            foreach ($derivatives as $derivative) {
+                @unlink($derivative);
+                @unlink($this->projectDir.'/assets/images/deferred/'.ltrim(str_replace($this->projectDir.'/assets/images', '', str_replace('\\', '/', $derivative)), '/').'.json');
+            }
             $this->fileTool->folderDelete($dir, true, true);
         }
     }

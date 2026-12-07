@@ -52,6 +52,8 @@ Für `tl_files` + das `files/`-Verzeichnis gibt es diese Tools. Pfade sind **imm
 - `file_upload(parent_path, name, content_base64 | source_url, overwrite, meta, sha256)` — legt eine Datei in einem Aufruf an: kleine Inhalte als Base64, größere über eine öffentliche URL, die der Server selbst holt. Standard: keine Überschreibung — `overwrite=true` zum Ersetzen. `meta` ist optional: `{de: {title, alt, caption, link}, en: {...}}`.
 - `file_upload_begin` / `file_upload_chunk` / `file_upload_finish` / `file_upload_abort` — Upload in mehreren Schritten. Ein Client mit Shell schickt die Datei per `PUT` an die URL aus `begin`, ohne sie durchs Modell zu reichen; sonst in Base64-Scheiben. Welcher Weg wann passt, was mit der Datei passiert und welche Grenzen gelten — samt Umgehung von Hand —, steht in der README unter „Dateien hochladen“.
 - `file_update_meta(path, meta)` — ersetzt die i18n-Metadaten einer Datei.
+- `file_set_important_part(path, important_part)` bzw. `file_set_important_part(items)` — setzt den „wichtigen Bereich“ eines Bildes, den Contao in jedem Zuschnitt behält. Werte **relativ** von 0 bis 1, keine Pixel; `{x: 0, y: 0, width: 0, height: 0}` entfernt ihn. Nur jpg, jpeg, png, webp, avif und gif. `items` nimmt bis zu 100 Bilder, alles oder nichts. Danach werden die zwischengespeicherten Seiten ungültig, auf denen ein Datensatz das Bild zeigt; die neuen Zuschnitte entstehen beim nächsten Aufruf, ohne dass jemand den Bild-Cache leert. Eintrag in `tl_log` und eine Version pro Datei.
+- `file_download_begin(path)` bzw. `file_download_begin(paths)` — Gegenstück zu `file_upload_begin`: liefert pro Datei eine GET-URL unter `/<pfad>/download/<id>` mit Bearer-Token, eine fertige curl-Zeile, Größe und sha256. Die Bytes laufen nicht durchs Modell. Eine URL gilt für **einen** Abruf innerhalb von 5 Minuten. Rechte wie `file_get`. Hinter Basic-Auth gilt dieselbe Ausnahme wie für den Endpunkt (siehe README).
 - `file_rename(path, new_name)` — benennt im selben Ordner um.
 - `file_move(path, new_parent_path)` — verschiebt in einen anderen Ordner.
 - `file_delete(path)` — entfernt eine Datei vom Disk + aus `tl_files`.
@@ -440,7 +442,7 @@ php vendor/bin/contao-console contao:mcp:oauth:cleanup --quiet
 
 ## 6. Lazy-Mode (empfohlen für Claude)
 
-Das Bundle hat 196 Tools. Claude Desktop / claude.ai laden bei jedem Connect **alle** Tool-Schemas in den System-Prompt — das sind rund 180 KB pro Turn und führt bei vielen Tools zu schlechterer Tool-Auswahl (Halluzinationen). `tools/list` wird vom Anthropic-Stack nicht paginiert; `nextCursor` ignoriert er.
+Das Bundle hat 198 Tools. Claude Desktop / claude.ai laden bei jedem Connect **alle** Tool-Schemas in den System-Prompt — das sind rund 180 KB pro Turn und führt bei vielen Tools zu schlechterer Tool-Auswahl (Halluzinationen). `tools/list` wird vom Anthropic-Stack nicht paginiert; `nextCursor` ignoriert er.
 
 **Lösung**: Lazy-Mode aktivieren (**MCP-Server → Konfiguration** → Checkbox „Lazy-Mode"). Dann liefert `tools/list` nur noch **sechs** Tools:
 
