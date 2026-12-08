@@ -6,6 +6,32 @@ Versionierung nach [SemVer 2.0](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [1.42.1] – 2026-12-08
+
+### Changed
+- **Die Status-Seite sagt bei einer Lizenz für eine andere Domain, was der
+  Lizenzserver zuletzt geantwortet hat.** Bisher stand dort immer „Dein Abo
+  läuft weiter, Netzhirsch zieht es um“. Bei sonoxo.com war das Abo aber eine
+  Woche vorher ausgelaufen, und der Kunde wartete vier Tage auf einen Umzug,
+  der nichts ändern konnte. Jetzt gibt es drei Fälle:
+  - Abo gekündigt oder ausgelaufen: Ein Umzug hilft nicht, über „Abonnieren“
+    kommt ein neues Abo.
+  - Rechnung offen: Bezahlen genügt, die Lizenz kommt dann von selbst. Kein
+    zweites Abo abschließen.
+  - Sonst wie bisher: Backend-URL prüfen, Abo umziehen lassen.
+  Die Installation merkt sich dafür die letzte Ablehnung des Lizenzservers.
+  Ein Verbindungsfehler überschreibt sie nicht, eine erfolgreiche Erneuerung
+  löscht sie.
+- „Lizenz jetzt abrufen“ meldet ein nicht mehr aktives Abo in Worten statt mit
+  dem Server-Text.
+
+### Fixed
+- **„Abonnieren“ bei offener Rechnung öffnet keine zweite Stripe-Kasse mehr.**
+  Ist zum Abo nur eine Rechnung offen, zeigt der Knopf jetzt den Hinweis zum
+  Bezahlen. Vorher hätte der Kunde ein zweites Abo abgeschlossen und doppelt
+  gezahlt. Dafür muss der Lizenzserver den Abo-Status mitschicken; das tut er
+  ab dem 08.12.2026.
+
 ## [1.42.0] – 2026-12-07
 
 > Zwei neue Werkzeuge, angefragt für die Spielerporträts von VfB Lübeck:

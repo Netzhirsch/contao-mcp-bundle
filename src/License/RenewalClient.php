@@ -67,7 +67,7 @@ final class RenewalClient
      * Request a fresh trial token. The server rejects a second trial for the
      * same domain/account (HTTP 409) — that is where "no restart" lives.
      *
-     * @return array{ok: bool, error?: string, message?: string, expires_at?: int, type?: string, plan?: string, latest_version?: string, release_notes_url?: string, security_release?: bool}
+     * @return array{ok: bool, error?: string, message?: string, subscription_status?: string, expires_at?: int, type?: string, plan?: string, latest_version?: string, release_notes_url?: string, security_release?: bool}
      */
     public function startTrial(string $accountEmail): array
     {
@@ -90,7 +90,7 @@ final class RenewalClient
      * connectivity failure ('unreachable') never lands here, so a server outage
      * cannot brick a paying install.
      *
-     * @return array{ok: bool, error?: string, message?: string, expires_at?: int, type?: string, plan?: string, latest_version?: string, release_notes_url?: string, security_release?: bool}
+     * @return array{ok: bool, error?: string, message?: string, subscription_status?: string, expires_at?: int, type?: string, plan?: string, latest_version?: string, release_notes_url?: string, security_release?: bool}
      */
     public function renew(bool $force = false, ?int $timeoutSeconds = null): array
     {
@@ -120,6 +120,16 @@ final class RenewalClient
         // cron's next real attempt by up to a full throttle window.
         if ($result['ok'] || !$force) {
             $this->store->setLastRenewAt(time());
+        }
+
+        // The server's verdict, for the status page: a token for another
+        // domain looks the same whether the subscription waits to be moved or
+        // has run out. A connection failure says nothing about the licence
+        // and leaves the last verdict as it was.
+        if ($result['ok']) {
+            $this->store->setLastRenewRefusal('');
+        } elseif (!\in_array($result['error'] ?? '', ['unreachable', 'bad_response'], true)) {
+            $this->store->setLastRenewRefusal((string) ($result['error'] ?? ''), (string) ($result['subscription_status'] ?? ''));
         }
 
         if (!$result['ok'] && 'revoked' === ($result['error'] ?? '')) {
@@ -284,7 +294,7 @@ final class RenewalClient
     /**
      * @param array<string, mixed> $body
      *
-     * @return array{ok: bool, error?: string, message?: string, expires_at?: int, type?: string, plan?: string, latest_version?: string, release_notes_url?: string, security_release?: bool}
+     * @return array{ok: bool, error?: string, message?: string, subscription_status?: string, expires_at?: int, type?: string, plan?: string, latest_version?: string, release_notes_url?: string, security_release?: bool}
      */
     private function post(string $endpoint, array $body, ?int $timeoutSeconds = null): array
     {
@@ -315,6 +325,9 @@ final class RenewalClient
                 'ok' => false,
                 'error' => (string) ($data['error'] ?? 'http_'.$status),
                 'message' => (string) ($data['message'] ?? 'License server returned HTTP '.$status.'.'),
+                // canceled | past_due | trial_over with subscription_inactive;
+                // servers before 08.12.2026 do not send it.
+                'subscription_status' => self::stringField($data, 'subscription_status'),
             ];
         }
 

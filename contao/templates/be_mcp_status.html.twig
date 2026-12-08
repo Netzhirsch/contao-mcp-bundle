@@ -184,7 +184,17 @@
                 <td class="tl_file_list">{{ 'mcp_server.license_domain_label'|trans }}</td>
                 <td class="tl_file_list">
                     <p class="tl_orange" style="margin:0 0 .4em;">{{ 'mcp_server.license_domain_mismatch'|trans([licenseDomains.licensed ?: '?', licenseDomains.current ?: '?']) }}</p>
-                    <p style="margin:0;">{{ 'mcp_server.license_domain_moved_help'|trans }}</p>
+                    {# What helps depends on why the server refused the last time: a move helps only while the subscription is active. #}
+                    {% set refusal = licenseDomains.refusal ?? {} %}
+                    {% if (refusal.error ?? '') == 'subscription_inactive' and (refusal.status ?? '') == 'past_due' %}
+                        <p class="tl_error" style="margin:0;">{{ 'mcp_server.license_domain_unpaid_help'|trans }}</p>
+                    {% elseif (refusal.error ?? '') == 'subscription_inactive' %}
+                        <p class="tl_error" style="margin:0;">{{ 'mcp_server.license_domain_inactive_help'|trans }}</p>
+                    {% elseif (refusal.error ?? '') == 'instance_mismatch' %}
+                        <p class="tl_error" style="margin:0;">{{ 'mcp_server.license_instance_mismatch'|trans }}</p>
+                    {% else %}
+                        <p style="margin:0;">{{ 'mcp_server.license_domain_moved_help'|trans }}</p>
+                    {% endif %}
                 </td>
             </tr>
             {% endif %}

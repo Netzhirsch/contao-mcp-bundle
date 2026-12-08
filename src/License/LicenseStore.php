@@ -178,6 +178,39 @@ final class LicenseStore
     }
 
     /**
+     * What the license server answered the last time it refused a renewal —
+     * the error code (`subscription_inactive`, `unknown_license`, …) and, for
+     * an inactive subscription, its status (`canceled`, `past_due`,
+     * `trial_over`). Both '' after a successful renewal.
+     *
+     * The token alone cannot tell the status page WHY there is no licence: a
+     * token for another domain looks the same whether the subscription merely
+     * waits to be moved or ran out a week ago (sonoxo.com). Display only —
+     * nothing here decides whether the tools are unlocked.
+     *
+     * @return array{error: string, status: string}
+     */
+    public function getLastRenewRefusal(): array
+    {
+        $data = $this->load();
+
+        return [
+            'error' => \is_string($data['last_renew_error'] ?? null) ? $data['last_renew_error'] : '',
+            'status' => \is_string($data['last_renew_status'] ?? null) ? $data['last_renew_status'] : '',
+        ];
+    }
+
+    public function setLastRenewRefusal(string $error, string $status = ''): void
+    {
+        $data = $this->load();
+
+        // Codes only — they come from a response body and end up in a page.
+        $data['last_renew_error'] = preg_match('/^[a-z_]{1,40}$/', $error) === 1 ? $error : '';
+        $data['last_renew_status'] = preg_match('/^[a-z_]{1,40}$/', $status) === 1 ? $status : '';
+        $this->write($data);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function load(): array

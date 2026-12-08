@@ -98,6 +98,12 @@ class ModuleMcpStatus extends AbstractMcpModule
                     (string) ($config['backend_url'] ?? ''),
                     $container->get('request_stack')->getCurrentRequest()?->getHost(),
                 ),
+                // Why the server gave no licence for the current domain the
+                // last time it was asked. "Your subscription keeps running,
+                // Netzhirsch moves it" is only true while it does: sonoxo.com
+                // was told so for a subscription that had run out a week
+                // before, and waited for a move that could not help.
+                'refusal' => $store->getLastRenewRefusal(),
             ];
         }
 
@@ -260,6 +266,15 @@ class ModuleMcpStatus extends AbstractMcpModule
             return true;
         }
 
+        // A subscription with an unpaid invoice comes back once it is paid.
+        // "Subscribe" used to open a second checkout here, and the customer
+        // would have paid twice; a trial would only have been refused.
+        if ('subscription_inactive' === ($result['error'] ?? '') && 'past_due' === ($result['subscription_status'] ?? '')) {
+            Message::addError($this->translate('license_domain_unpaid_help', 'The license server reports an unpaid invoice for your subscription. Once it is paid (link in Stripe\'s invoice e-mail), the license comes back by itself. Please do not take out a second subscription.'));
+
+            return true;
+        }
+
         return false;
     }
 
@@ -279,12 +294,15 @@ class ModuleMcpStatus extends AbstractMcpModule
         if ($result['ok'] ?? false) {
             Message::addConfirmation($this->translate('license_claimed', 'License activated — the MCP tools are unlocked.'));
         } elseif (!$this->reportDefinitiveRefusal($result)) {
+            $domain = LicenseToken::resolveDomain(
+                (string) ($configStorage->load()['backend_url'] ?? ''),
+                System::getContainer()->get('request_stack')->getCurrentRequest()?->getHost(),
+            );
+
             if ('unknown_license' === ($result['error'] ?? '')) {
-                $domain = LicenseToken::resolveDomain(
-                    (string) ($configStorage->load()['backend_url'] ?? ''),
-                    System::getContainer()->get('request_stack')->getCurrentRequest()?->getHost(),
-                );
                 Message::addError(\sprintf($this->translate('license_claim_unknown', 'There is no license for %s yet. If your subscription still runs on the old domain, ask Netzhirsch to move it.'), $domain));
+            } elseif ('subscription_inactive' === ($result['error'] ?? '')) {
+                Message::addError(\sprintf($this->translate('license_claim_inactive', 'The subscription for %s is no longer active — it was canceled or has run out. "Subscribe" takes out a new one; the license is active right after.'), $domain));
             } else {
                 Message::addError(\sprintf($this->translate('license_action_failed', 'License action failed: %s'), (string) ($result['message'] ?? $result['error'] ?? '')));
             }
