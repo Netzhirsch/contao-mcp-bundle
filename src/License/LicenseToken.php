@@ -26,8 +26,8 @@ namespace Netzhirsch\ContaoMcpBundle\License;
  * unlimited tokens. Patching the source is the accepted (unpreventable) bar;
  * a config swap must not be.
  *
- * 8.1-clean by design (the bundle supports Contao 5.3 / PHP ^8.1): no typed
- * class constants, no 8.2/8.3-only syntax.
+ * 8.2-clean by design (the bundle supports Contao 5.3 / PHP ^8.2): no typed
+ * class constants, no 8.3-only syntax.
  */
 final class LicenseToken
 {

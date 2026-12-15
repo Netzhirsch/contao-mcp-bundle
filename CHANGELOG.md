@@ -6,6 +6,20 @@ Versionierung nach [SemVer 2.0](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [1.43.0] – 2026-12-15
+
+### Changed
+- **PHP 8.2 ist jetzt die Mindestversion** (`php: ^8.2`, vorher `^8.1`).
+  Unter PHP 8.1 ließ sich das Bundle seit Dezember 2026 ohnehin nicht mehr
+  installieren oder aktualisieren: Die OAuth-Anmeldung braucht
+  `lcobucci/jwt`, jede Version davon, die auf PHP 8.1 läuft, hat eine offene
+  Sicherheitsmeldung (PKSA-gxrx-sxdy-684f), und Composer verweigert solche
+  Versionen. Die reparierten Versionen verlangen PHP 8.2. PHP 8.1 bekommt
+  seit Ende 2025 selbst keine Sicherheitsupdates mehr.
+  Contao 5.3 LTS bleibt unterstützt, auf PHP 8.2 und neuer.
+  Installationen auf PHP 8.1 laufen mit 1.42.x weiter, bekommen aber keine
+  neuen Versionen, bis PHP aktualisiert ist.
+
 ## [1.42.2] – 2026-12-15
 
 > Contao hat am 15.12.2026 mit 5.3.56, 5.7.19 und 6.0.9 fünfzehn

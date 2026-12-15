@@ -263,11 +263,14 @@ grace after expiry on top. A running Contao cron is the prerequisite.
 
 ## Requirements
 
-- **PHP** `^8.1` with the extensions `openssl`, **`sodium`**, `pdo_mysql`,
+- **PHP** `^8.2` with the extensions `openssl`, **`sodium`**, `pdo_mysql`,
   `mbstring`, `intl`. `sodium` is mandatory for license verification — without it
-  every tool stays locked. The 8.1 floor covers Contao 5.3 LTS; 5.7 needs PHP
-  ≥ 8.3, 6.0 PHP ≥ 8.4. CI runs the smoke test on PHP 8.1 (Contao 5.3), 8.3 and
-  8.4 (Contao 5.7) and 8.4 (Contao 6.0).
+  every tool stays locked. The 8.2 floor covers Contao 5.3 LTS; 5.7 needs PHP
+  ≥ 8.3, 6.0 PHP ≥ 8.4. CI runs the smoke test on PHP 8.2 (Contao 5.3), 8.3 and
+  8.4 (Contao 5.7) and 8.4 (Contao 6.0). PHP 8.1 is no longer supported since
+  1.43.0: the JWT library behind the OAuth login has no release there without an
+  open security advisory, and Composer installs none of those. An installation
+  still on PHP 8.1 stays on 1.42.x until PHP is updated.
 - **Contao** 5.3 LTS, 5.7 LTS and 6.0 — exactly the lines CI tests. 5.4, 5.5 and
   5.6 are end of life at Contao and not supported; an installation on them stays
   on version 1.37.1 of the bundle until Contao is updated. Contao 4.13 is not
@@ -290,8 +293,8 @@ Runs unchanged — on Symfony 8 since 1.37.1; before that, `/mcp`, `/mcp/healthz
 and the `.well-known` metadata answered 404 there, and the backend pages under
 "MCP server" failed with error 500. Two things to know when installing:
 
-**Contao 6 requires PHP ≥ 8.4.** The bundle's own floor stays at 8.1 so Contao
-5.3 instances keep working — on PHP 8.1 and 8.2 only Contao 5.3 installs.
+**Contao 6 requires PHP ≥ 8.4.** The bundle's own floor is 8.2 so Contao 5.3
+instances keep working — on PHP 8.2 only Contao 5.3 installs.
 
 **Install with `-W`:**
 

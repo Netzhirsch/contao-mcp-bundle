@@ -272,10 +272,13 @@ Ein Ausfall des Lizenzservers sperrt daher niemanden aus — zusätzlich gelten
 
 ## Anforderungen
 
-- **PHP** `^8.1` mit Extensions: `openssl`, **`sodium`**, `pdo_mysql`, `mbstring`,
+- **PHP** `^8.2` mit Extensions: `openssl`, **`sodium`**, `pdo_mysql`, `mbstring`,
   `intl` (`sodium` ist für die Lizenzprüfung zwingend — fehlt es, bleiben alle
-  Tools gesperrt; die 8.1-Untergrenze deckt Contao 5.3 LTS ab — 5.7 braucht
-  PHP ≥ 8.3, 6.0 PHP ≥ 8.4)
+  Tools gesperrt; die 8.2-Untergrenze deckt Contao 5.3 LTS ab — 5.7 braucht
+  PHP ≥ 8.3, 6.0 PHP ≥ 8.4). PHP 8.1 geht seit 1.43.0 nicht mehr: Die
+  JWT-Bibliothek der OAuth-Anmeldung hat dort keine Version ohne offene
+  Sicherheitsmeldung, und Composer installiert keine solche. Wer noch auf
+  PHP 8.1 läuft, bleibt bei 1.42.x, bis PHP aktualisiert ist.
 - **Contao** 5.3 LTS, 5.7 LTS und 6.0 — genau die Versionen, gegen die die CI
   testet. 5.4, 5.5 und 5.6 sind bei Contao am Ende ihrer Laufzeit und werden
   nicht unterstützt; eine Installation darauf bleibt bei Version 1.37.1 des
@@ -300,9 +303,9 @@ Läuft ohne Anpassung — unter Symfony 8 seit 1.37.1; davor antworteten dort
 Backend-Seiten unter „MCP-Server" brachen mit Fehler 500 ab. Zwei Dinge sind
 beim Installieren zu beachten:
 
-**Contao 6 verlangt PHP ≥ 8.4.** Die PHP-Untergrenze des Bundles bleibt bei 8.1,
-damit Contao-5.3-Instanzen weiterlaufen — auf PHP 8.1 und 8.2 ist nur
-Contao 5.3 installierbar.
+**Contao 6 verlangt PHP ≥ 8.4.** Die PHP-Untergrenze des Bundles liegt bei 8.2,
+damit Contao-5.3-Instanzen weiterlaufen — auf PHP 8.2 ist nur Contao 5.3
+installierbar.
 
 **Installationsbefehl mit `-W`:**
 
