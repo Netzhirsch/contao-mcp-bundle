@@ -149,4 +149,56 @@ final class FileUuid
 
         return $binary === [] ? '' : serialize($binary);
     }
+
+    /**
+     * The binary UUIDs a fileTree column holds: one, a serialised list, or
+     * nothing. For comparing what a write adds against what was there.
+     *
+     * @return list<string>
+     */
+    public static function uuidsIn(mixed $column): array
+    {
+        if (!\is_string($column) || $column === '') {
+            return [];
+        }
+
+        if (($one = self::binaryOf($column)) !== null) {
+            return [$one];
+        }
+
+        $list = @unserialize($column, ['allowed_classes' => false]);
+        if (!\is_array($list)) {
+            return [];
+        }
+
+        $uuids = [];
+        foreach ($list as $entry) {
+            if (($one = self::binaryOf($entry)) !== null) {
+                $uuids[] = $one;
+            }
+        }
+
+        return $uuids;
+    }
+
+    /**
+     * A UUID in any of the forms the tools see (binary, 32 hex, dashed) as
+     * binary, or null when the value is none of them. No path lookup.
+     */
+    public static function binaryOf(mixed $value): ?string
+    {
+        if (!\is_string($value) || $value === '') {
+            return null;
+        }
+
+        if (Validator::isBinaryUuid($value)) {
+            return $value;
+        }
+
+        if (preg_match('/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i', $value) === 1) {
+            return StringUtil::uuidToBin(strtolower($value));
+        }
+
+        return null;
+    }
 }

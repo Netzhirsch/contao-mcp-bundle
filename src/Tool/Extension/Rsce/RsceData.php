@@ -169,6 +169,45 @@ final class RsceData
     }
 
     /**
+     * Every file UUID in decoded rsce_data, however deep: single file fields
+     * hold one, multiple ones a serialised list, and list fields repeat both
+     * per row. A value counts when it is a whole UUID, nothing else.
+     *
+     * @param array<array-key, mixed> $data
+     *
+     * @return list<string>
+     */
+    public static function fileUuids(array $data): array
+    {
+        $uuids = [];
+
+        foreach ($data as $value) {
+            if (\is_array($value)) {
+                array_push($uuids, ...self::fileUuids($value));
+                continue;
+            }
+
+            if (!\is_string($value) || $value === '') {
+                continue;
+            }
+
+            if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $value) === 1) {
+                $uuids[] = strtolower($value);
+                continue;
+            }
+
+            if (str_starts_with($value, 'a:')) {
+                $list = @unserialize($value, ['allowed_classes' => false]);
+                if (\is_array($list)) {
+                    array_push($uuids, ...self::fileUuids($list));
+                }
+            }
+        }
+
+        return $uuids;
+    }
+
+    /**
      * Encoded the way RSCE encodes it (json_encode's defaults, `{}` for
      * nothing), so a version diff shows the values that changed and not a
      * different escaping of the same ones.

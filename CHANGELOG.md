@@ -6,6 +6,50 @@ Versionierung nach [SemVer 2.0](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [1.42.2] – 2026-12-15
+
+> Contao hat am 15.12.2026 mit 5.3.56, 5.7.19 und 6.0.9 fünfzehn
+> Sicherheitsmeldungen geschlossen. Wo das Bundle denselben Weg nimmt wie die
+> reparierte Stelle, aber an Contaos Fix vorbeischreibt, zieht diese Version
+> nach.
+
+### Security
+- **Dateiverweise nur noch innerhalb der eigenen Dateifreigaben.** Contaos
+  Dateiauswahl lässt seit heute nur Dateien aus den Freigaben des Benutzers zu
+  (GHSA-wm32-jj66-325j). Die Werkzeuge schreiben die Spalte direkt und gingen
+  an dieser Prüfung vorbei: Ein Redakteur mit einer Freigabe auf den Ordner
+  eines Kunden konnte per MCP das Bild eines anderen Kunden in sein Element
+  setzen. Jetzt gilt dieselbe Regel für jede Spalte, die im DCA als
+  `fileTree` steht (`singleSRC`, `multiSRC`, Favicon, Theme-Ordner,
+  Layout-Dateien, Home-Verzeichnis von Mitgliedern und Felder von
+  Erweiterungen), und für die Dateifelder in `rsce_data`. Wie in Contao bleibt
+  ein Verweis erlaubt, den der Datensatz schon hat. Administratoren und der
+  vertrauenswürdige Modus sind nicht betroffen.
+
+### Checked
+Diese Gegenstücke zu den Meldungen vom 15.12. brauchen keine Änderung am
+Bundle:
+- Kommentare (GHSA-wrj2-r6hc-wp9j): Contao hat die Voter repariert. Die
+  Kommentar-Werkzeuge fragen genau diese Voter und sind mit dem Contao-Update
+  ebenfalls dicht.
+- Seiten kopieren (GHSA-fj86-px8h-j53h): `entity_duplicate` prüft die
+  Quellseite gegen die Seitenfreigaben, bevor es kopiert.
+- Dateimetadaten für mehrere Dateien (GHSA-qrwc-52hv-rq7c):
+  `file_set_important_part` prüft jede Datei gegen die Freigaben.
+- Vorschau-Login (GHSA-98hm-58c9-9jx6): `page_preview` ruft die öffentliche
+  Adresse ohne Anmeldung ab und folgt keiner Weiterleitung.
+- Suchindex (GHSA-4q9r-hfqg-jm43): `search_query` liest den Index, den Contao
+  füllt. Nach dem Contao-Update sollte der Suchindex neu aufgebaut werden,
+  damit Meldungen und Termine aus geschützten Archiven daraus verschwinden.
+- Versionen wiederherstellen und CSV-Import: Dafür gibt es keine Werkzeuge.
+
+### Changed
+- CI: Der Lauf für Contao 5.3 nutzt PHP 8.2 statt 8.1. Unter PHP 8.1 lässt
+  sich das Bundle nicht mehr installieren: Jede Version von `lcobucci/jwt`,
+  die dort läuft, hat eine offene Sicherheitsmeldung (PKSA-gxrx-sxdy-684f),
+  und Composer verweigert sie. Die reparierten Versionen brauchen PHP 8.2.
+  1.43.0 hebt die Mindestversion deshalb auf PHP 8.2.
+
 ## [1.42.1] – 2026-12-08
 
 ### Changed

@@ -89,4 +89,34 @@ final class FileUuidTest extends TestCase
     {
         self::assertSame($kind, FieldMapper::fileTreeKindOf($definition));
     }
+
+    /**
+     * What a write adds is compared against what the column held, so the
+     * stored forms have to come back as the same binaries the write produces.
+     */
+    public function testTheUuidsAColumnHolds(): void
+    {
+        $a = hex2bin(str_replace('-', '', self::UUID));
+        $b = hex2bin('0123abcd000011ef80000123456789ab'); // version 1, as tl_files hands them out
+
+        self::assertSame([$a], FileUuid::uuidsIn($a));
+        self::assertSame([$a, $b], FileUuid::uuidsIn(serialize([$a, $b])));
+        self::assertSame([$a], FileUuid::uuidsIn(FileUuid::toBinaryList([self::UUID], 'multiSRC')));
+        self::assertSame([], FileUuid::uuidsIn(null));
+        self::assertSame([], FileUuid::uuidsIn(''));
+        self::assertSame([], FileUuid::uuidsIn('a:0:{}'));
+        self::assertSame([], FileUuid::uuidsIn('files/some/path.jpg'), 'a path is not a stored reference');
+    }
+
+    public function testBinaryOfTakesUuidsOnly(): void
+    {
+        $binary = hex2bin(str_replace('-', '', self::UUID));
+
+        self::assertSame($binary, FileUuid::binaryOf(self::UUID));
+        self::assertSame($binary, FileUuid::binaryOf(strtoupper(str_replace('-', '', self::UUID))));
+        self::assertSame($binary, FileUuid::binaryOf($binary));
+        self::assertNull(FileUuid::binaryOf('files/a.jpg'), 'no path lookup');
+        self::assertNull(FileUuid::binaryOf(''));
+        self::assertNull(FileUuid::binaryOf(42));
+    }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Netzhirsch\ContaoMcpBundle\Tool\Extension\Rsce;
 
 use Contao\CoreBundle\Framework\ContaoFramework;
+use Netzhirsch\ContaoMcpBundle\Security\McpPermissionGuard;
 
 /**
  * What this bundle knows about RockSolid Custom Elements
@@ -51,6 +52,7 @@ final class RsceElements
 
     public function __construct(
         private readonly ContaoFramework $framework,
+        private readonly ?McpPermissionGuard $guard = null,
     ) {
     }
 
@@ -127,8 +129,18 @@ final class RsceElements
     {
         $current = RsceData::decode($stored);
         $patch = RsceData::convert(RsceData::parse($input), $this->fieldsOf($type), $current, $type, '', self::tools($table)[0]);
+        $merged = RsceData::merge($current, $patch);
 
-        return RsceData::encode(RsceData::merge($current, $patch));
+        // The file fields of an RSCE type live in this JSON, not in a column
+        // of their own, so the guard's check of fileTree columns does not see
+        // them. Same rule: only files inside the caller's mounts, unless the
+        // element already had them.
+        $denial = $this->guard?->ensureFilesReferenceable(RsceData::fileUuids($merged), RsceData::fileUuids($current));
+        if ($denial !== null) {
+            throw new \InvalidArgumentException($denial['message']);
+        }
+
+        return RsceData::encode($merged);
     }
 
     /**

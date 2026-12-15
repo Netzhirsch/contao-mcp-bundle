@@ -2523,11 +2523,13 @@ final class McpSmokeTestCommand extends Command
                     $this->connection->insert('tl_user_group', [
                         'tstamp' => time(),
                         'name' => $stamp.'_filegroup',
-                        'modules' => serialize(['files']),
+                        // member and themes for (d6): records that point at files.
+                        'modules' => serialize(['files', 'member', 'themes']),
                         'filemounts' => serialize([$mountUuid]),
                         'fop' => serialize(['f1', 'f2', 'f3']),
+                        'alexf' => serialize(['tl_member::homeDir', 'tl_theme::name', 'tl_theme::folders']),
                         'netzhirschMcpAccess' => 1,
-                    ]);
+                    ] + $tableRights(['tl_member::update', 'tl_theme::create']));
                     $fileGroupId = (int) $this->connection->lastInsertId();
 
                     $row['username'] = $stamp.'_fileuser';
@@ -2598,6 +2600,41 @@ final class McpSmokeTestCommand extends Command
                     $expect('and allows a list inside the own mount',
                         $this->permissionEnforcer->check('file_download_begin', ['paths' => [$mountDir.'/a.jpg', $mountDir.'/inner/b.jpg']]),
                         fn ($r) => $r === null);
+
+                    // (d6) Records that point at files. Contao 5.3.56, 5.7.19
+                    // and 6.0.9 let the file picker select only files inside
+                    // the mounts (GHSA-wm32-jj66-325j); the tools write the
+                    // column directly and never meet that widget.
+                    $this->connection->insert('tl_member', [
+                        'tstamp' => time(), 'firstname' => 'Smoke', 'lastname' => $stamp,
+                        'email' => $stamp.'_member@example.invalid',
+                    ]);
+                    $fileRefMemberId = (int) $this->connection->lastInsertId();
+                    $outsideFiles = static fn ($r): bool => \is_array($r)
+                        && ($r['error'] ?? null) === 'permission_denied'
+                        && str_contains((string) ($r['message'] ?? ''), 'outside your file mounts');
+
+                    $expect('member_update may point home_dir into the own mount',
+                        $this->permissionEnforcer->check('member_update', ['id' => $fileRefMemberId, 'home_dir' => $mountDir.'/inner']),
+                        fn ($r) => $r === null);
+                    $expect('but not at a folder outside it',
+                        $this->permissionEnforcer->check('member_update', ['id' => $fileRefMemberId, 'home_dir' => $foreignDir]),
+                        $outsideFiles);
+
+                    // What an administrator set stays: sending it back is no
+                    // new reference, as in the file picker.
+                    $foreignUuid = $this->connection->fetchOne('SELECT uuid FROM tl_files WHERE path = ?', ['files/'.$foreignDir]);
+                    $this->connection->update('tl_member', ['homeDir' => $foreignUuid], ['id' => $fileRefMemberId]);
+                    $expect('a foreign folder the record already has stays allowed',
+                        $this->permissionEnforcer->check('member_update', ['id' => $fileRefMemberId, 'home_dir' => $foreignDir]),
+                        fn ($r) => $r === null);
+
+                    $expect('theme_create refuses a foreign folder inside a list',
+                        $this->permissionEnforcer->check('theme_create', ['name' => $stamp.'_theme', 'folders' => [$mountDir, $foreignDir]]),
+                        $outsideFiles);
+                    $expect('and allows a list inside the own mount',
+                        $this->permissionEnforcer->check('theme_create', ['name' => $stamp.'_theme', 'folders' => [$mountDir, $mountDir.'/inner']]),
+                        fn ($r) => $r === null);
                     $expect('file_set_important_part refuses a foreign file inside `items`',
                         $this->permissionEnforcer->check('file_set_important_part', ['items' => [
                             ['path' => $mountDir.'/a.jpg', 'important_part' => ['x' => 0, 'y' => 0, 'width' => 1, 'height' => 1]],
@@ -2640,6 +2677,9 @@ final class McpSmokeTestCommand extends Command
                 }
                 if (($fileGroupId ?? 0) > 0) {
                     $this->connection->delete('tl_user_group', ['id' => $fileGroupId]);
+                }
+                if (($fileRefMemberId ?? 0) > 0) {
+                    $this->connection->delete('tl_member', ['id' => $fileRefMemberId]);
                 }
                 if (($newsUserId ?? 0) > 0) {
                     $this->connection->delete('tl_user', ['id' => $newsUserId]);

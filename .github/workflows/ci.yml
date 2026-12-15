@@ -143,16 +143,18 @@ jobs:
       matrix:
         # Each leg pins a Contao line to the lowest PHP that line accepts, so we
         # continuously prove the full support window:
-        #   - Contao 5.3 (lowest supported) on PHP 8.1 — the bundle's true floor;
+        #   - Contao 5.3 (lowest supported) on PHP 8.2 — the bundle's true floor;
         #     proves legacy-LTS customers can install + run it (5.3 core = PHP ^8.1,
-        #     Symfony 6.4, DBAL 3). This is why composer.json declares php ^8.1.
+        #     Symfony 6.4, DBAL 3). PHP 8.1 stopped resolving in December 2026:
+        #     every lcobucci/jwt it can run is under advisory PKSA-gxrx-sxdy-684f,
+        #     the fixed releases need PHP 8.2, and Composer refuses the rest.
         #   - Contao 5.7 on PHP 8.3 + 8.4 — current production target
         #     (5.7's core-bundle requires PHP ^8.3).
         # 5.4, 5.5 and 5.6 are end of life at Contao and excluded in
         # composer.json (5.3.* || ^5.7 || ^6.0), so they have no leg.
         # `contao` doubles as the composer create-project constraint used below.
         include:
-          - php: '8.1'
+          - php: '8.2'
             contao: '5.3.*'
           - php: '8.3'
             contao: '^5.7'

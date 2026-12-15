@@ -411,4 +411,29 @@ final class RsceDataTest extends TestCase
         self::assertStringContainsString('computed at edit time', (string) $computed[0]['options']);
         self::assertSame(['text', 'url'], array_column($byName['buttons']['fields'], 'name'));
     }
+
+    /**
+     * The guard asks which files rsce_data points at: single fields, the
+     * serialised list of a multiple one, and both again inside list rows.
+     */
+    public function testFileUuidsFindsEveryReference(): void
+    {
+        $one = 'a1b2c3d4-e5f6-11ef-9a2b-0123456789ab';
+        $two = '0123abcd-0000-11ef-8000-0123456789ab';
+        $three = 'FFFF0000-1111-11EF-8000-0123456789AB';
+
+        $data = [
+            'headline' => 'Not a file: '.$one,
+            'image' => $one,
+            'gallery' => serialize([$two]),
+            'buttons' => [
+                ['text' => 'Mehr', 'icon' => $three],
+                ['text' => 'Leer', 'icon' => ''],
+            ],
+            'count' => 3,
+        ];
+
+        self::assertSame([$one, $two, strtolower($three)], RsceData::fileUuids($data));
+        self::assertSame([], RsceData::fileUuids(['text' => 'a:2:{broken']));
+    }
 }

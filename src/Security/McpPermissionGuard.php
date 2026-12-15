@@ -8,6 +8,7 @@ use Contao\BackendUser;
 use Contao\Controller;
 use Contao\DataContainer;
 use Contao\Database;
+use Contao\FilesModel;
 use Contao\StringUtil;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
@@ -16,6 +17,7 @@ use Contao\CoreBundle\Security\DataContainer\DeleteAction;
 use Contao\CoreBundle\Security\DataContainer\ReadAction;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
 use Doctrine\DBAL\Connection;
+use Netzhirsch\ContaoMcpBundle\Service\FileUuid;
 use Netzhirsch\ContaoMcpBundle\Service\McpCallContext;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
@@ -316,6 +318,104 @@ final class McpPermissionGuard
             $fieldDenial = $this->ensureFields($token, $table, $written, $operation, $record);
             if ($fieldDenial !== null) {
                 return $fieldDenial;
+            }
+
+            $fileDenial = $this->ensureFileReferences($table, $written, $record);
+            if ($fileDenial !== null) {
+                return $fileDenial;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * May the record point at these files? Only at files inside the caller's
+     * file mounts, as Contao's file picker allows since 5.3.56, 5.7.19 and
+     * 6.0.9 (GHSA-wm32-jj66-325j). A file the record already references stays
+     * allowed, as it does there: an editor saving an element an administrator
+     * gave an image from elsewhere must not be locked out of it.
+     *
+     * Contao fixed its FileTree widget. The tools write the column directly,
+     * so that fix never sees them, and an editor mounted on one customer's
+     * folder could put any other customer's image into an element of theirs.
+     *
+     * Public for writers whose file references are not a DCA column of their
+     * own, such as the fields inside rsce_data.
+     *
+     * @param list<string> $uuids   the files referenced after the write (binary or text UUIDs)
+     * @param list<string> $already the files referenced before it
+     *
+     * @return array{error: string, message: string}|null
+     */
+    public function ensureFilesReferenceable(array $uuids, array $already = []): ?array
+    {
+        $scope = $this->fileScope();
+        if ($scope === null) {
+            return null; // admin or trusted mode
+        }
+
+        $before = array_values(array_filter(array_map(FileUuid::binaryOf(...), $already)));
+        $files = $this->framework->getAdapter(FilesModel::class);
+
+        foreach ($uuids as $uuid) {
+            $binary = FileUuid::binaryOf($uuid);
+            if ($binary === null || \in_array($binary, $before, true)) {
+                continue;
+            }
+
+            // A UUID tl_files does not know is refused by the tool that
+            // resolves it, with a message about that. Nothing to judge here.
+            $file = $files->findByUuid($binary);
+            if (!$file instanceof FilesModel) {
+                continue;
+            }
+
+            $path = (string) $file->path;
+            if (!$scope->allows($path)) {
+                return $this->deny(
+                    'permission_denied',
+                    sprintf('"%s" is outside your file mounts. A record can only point at files inside them, as in the backend file picker.', $path),
+                    ['path' => $path],
+                );
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * {@see ensureFilesReferenceable()} for every fileTree column a write sets.
+     * Values are what the caller sent: a UUID, a path or a list of them.
+     *
+     * @param array<array-key, mixed>   $values field => value being written
+     * @param array<string, mixed>|null $record the stored row (update)
+     *
+     * @return array{error: string, message: string}|null
+     */
+    private function ensureFileReferences(string $table, array $values, ?array $record): ?array
+    {
+        $this->loadDca($table);
+        $dcaFields = $GLOBALS['TL_DCA'][$table]['fields'] ?? [];
+
+        foreach ($values as $field => $value) {
+            $field = (string) $field;
+            $kind = FileUuid::kindOf($dcaFields[$field] ?? null);
+            if ($kind === null) {
+                continue;
+            }
+
+            try {
+                $new = FileUuid::uuidsIn($kind === 'multiple'
+                    ? FileUuid::toBinaryList($value, $field)
+                    : FileUuid::toBinary($value, $field));
+            } catch (\InvalidArgumentException) {
+                continue; // the tool refuses it, naming what is wrong with it
+            }
+
+            $denial = $this->ensureFilesReferenceable($new, FileUuid::uuidsIn($record[$field] ?? null));
+            if ($denial !== null) {
+                return $denial;
             }
         }
 
