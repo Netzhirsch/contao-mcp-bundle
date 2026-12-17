@@ -5145,6 +5145,27 @@ final class McpSmokeTestCommand extends Command
                     (string) $this->connection->fetchOne('SELECT nh_smoke_foreign FROM tl_page WHERE id = ?', [$patchPageId]),
                     static fn (string $v) => $v === 'Fremdtext Seite');
 
+                // AK-421: a client flipped tl_article.published with the patch
+                // tool. The column reads back as '0'/'1', article_update takes
+                // ?bool, and the string died as a TypeError behind save_failed.
+                $published = (string) $this->connection->fetchOne('SELECT published FROM tl_article WHERE id = ?', [$patchArticleId]);
+                if ($published === '0' || $published === '1') {
+                    $flipped = $published === '1' ? '0' : '1';
+                    $expect('entity_field_patch flips a checkbox column (AK-421)',
+                        $this->patchTool->patch('tl_article', $patchArticleId, 'published', $published, $flipped),
+                        static fn ($r) => ($r['patched'] ?? false) === true);
+                    \Contao\Model\Registry::getInstance()->reset();
+                    $expect('...and the article is stored flipped',
+                        (string) $this->connection->fetchOne('SELECT published FROM tl_article WHERE id = ?', [$patchArticleId]),
+                        static fn (string $v) => $v === $flipped);
+                    $expect('a value a checkbox cannot hold is refused by name',
+                        $this->patchTool->patch('tl_article', $patchArticleId, 'published', $flipped, 'ja'),
+                        static fn ($r) => ($r['error'] ?? '') === 'invalid_input'
+                            && str_contains((string) ($r['message'] ?? ''), '"published"'));
+                } else {
+                    $output->writeln(sprintf('  <fg=yellow>⊝ tl_article.published reads %s — skipping the checkbox patch</>', var_export($published, true)));
+                }
+
                 // A column whose encoding we cannot know is refused BY NAME.
                 // Guessing at it is how headline lost its text. The tool reports
                 // this as a structured result, not an exception.

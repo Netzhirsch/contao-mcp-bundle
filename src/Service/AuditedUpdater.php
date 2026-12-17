@@ -138,9 +138,10 @@ final class AuditedUpdater
             // exactly this purpose. The field is still validated there against
             // the live DCA palette — this only routes it, it does not widen
             // what may be written.
+            $method = new \ReflectionMethod($tool, 'update');
             $declared = array_map(
                 static fn (\ReflectionParameter $p): string => $p->getName(),
-                (new \ReflectionMethod($tool, 'update'))->getParameters(),
+                $method->getParameters(),
             );
 
             $named = ['id' => $id];
@@ -176,6 +177,15 @@ final class AuditedUpdater
                 }
 
                 $named['extras'] = $extras;
+            }
+
+            // The callers hold stored forms: '1' for a checkbox, '128' for a
+            // sorting. Spread as they are, a string meets `?bool $published`
+            // and strict_types turns that into a TypeError (AK-421).
+            try {
+                $named = NamedArguments::coerce($method, $named);
+            } catch (\InvalidArgumentException $e) {
+                return ['error' => 'invalid_input', 'message' => $e->getMessage()];
             }
 
             return $tool->update(...$named);

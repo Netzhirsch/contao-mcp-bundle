@@ -6,6 +6,21 @@ Versionierung nach [SemVer 2.0](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [1.43.1] – 2026-12-17
+
+### Fixed
+- **`entity_field_patch` auf Ja/Nein- und Zahlenspalten bricht nicht mehr mit
+  `save_failed` ab** (AK-421, akquinet.com). Ein Client hatte damit
+  `published` eines Artikels von „0“ auf „1“ gesetzt. Das Werkzeug liest die
+  Spalte als Text, `article_update` erwartet aber `true`/`false`, und der Text
+  scheiterte als Typfehler, bevor etwas geschrieben war. Seiten, Artikel,
+  Nachrichten, Termine und FAQ werden über Werkzeuge mit einem Parameter pro
+  Spalte gespeichert. Diese bekommen die Werte jetzt in ihrem Typ: „1“/„0“
+  als Ja/Nein, „128“ als Zahl. Was sich nicht eindeutig lesen lässt (etwa
+  „ja“ für eine Checkbox), wird mit Feldname und erwartetem Typ abgelehnt
+  (`invalid_input`) statt als undurchsichtiges `save_failed`. Dasselbe gilt
+  für DeepL und Open Graph, die denselben Speicherweg nutzen.
+
 ## [1.43.0] – 2026-12-15
 
 ### Changed
